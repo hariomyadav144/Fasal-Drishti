@@ -32,6 +32,8 @@ export default defineConfig(({ command, mode }) => {
             'vendor-react': ['react', 'react-dom'],
             'vendor-icons': ['lucide-react'],
             'vendor-axios': ['axios'],
+            'vendor-charts': ['recharts'],
+            'vendor-maps': ['leaflet'],
           },
         },
       },

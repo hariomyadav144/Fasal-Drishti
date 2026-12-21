@@ -165,7 +165,8 @@
     "uploadOrSelectPrompt": "ਕਿਰਪਾ ਕਰਕੇ ਸਕੈਨ ਕਰਨ ਲਈ ਫ਼ਸਲ ਦੀ ਫੋਟੋ ਚੁਣੋ ਜਾਂ ਅੱਪਲੋਡ ਕਰੋ।",
     "diagnosisError": "AI ਰੋਗ ਜਾਂਚ ਵਿੱਚ ਸਮੱਸਿਆ ਆਈ। ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
     "compareError": "ਪਿਛਲੇ ਸਕੈਨ ਨਾਲ ਤੁਲਨਾ ਕਰਨ ਵਿੱਚ ਸਮੱਸਿਆ ਆਈ।",
-    "autoCropSubtext": "Upload or capture any crop photo (Wheat, Rice, Tomato, Potato, Cotton, etc.) — AI will detect it automatically."
+    "autoCropSubtext": "Upload or capture any crop photo (Wheat, Rice, Tomato, Potato, Cotton, etc.) — AI will detect it automatically.",
+    "scannedPreviously": "ਤੁਸੀਂ ਪਹਿਲਾਂ ਇਹ ਫ਼ਸਲ ਸਕੈਨ ਕੀਤੀ ਸੀ"
   },
   "advisor": {
     "title": "ਸਵਰ (SWAR) — AI ਖੇਤੀਬਾੜੀ ਸਲਾਹਕਾਰ",
@@ -237,7 +238,8 @@
     "speechNotSupported": "ਇਸ ਡਿਵਾਈਸ ਉੱਤੇ ਆਵਾਜ਼ ਪਛਾਣ ਸਮਰਥਿਤ ਨਹੀਂ ਹੈ।",
     "busyError": "ਸਵਰ ਹੁਣ ਰੁੱਝਿਆ ਹੋਇਆ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ ਦੁਬਾਰਾ ਪੁੱਛੋ।",
     "openSettings": "ਐਪ ਸੈਟਿੰਗਜ਼ ਖੋਲ੍ਹੋ (ਇਜਾਜ਼ਤ ਦਿਓ)",
-    "speakToFill": "ਬੋਲੋ"
+    "speakToFill": "ਬੋਲੋ",
+    "confirmTitle": "ਦਰਜ ਕਰੋ:"
   },
   "mandi": {
     "title": "ਲਾਈਵ ਮੰਡੀ ਭਾਅ ਤੇ AI ਭਵਿੱਖਬਾਣੀ",
@@ -314,7 +316,10 @@
     "humidity": "ਹਵਾ ਵਿੱਚ ਨਮੀ",
     "windSpeed": "ਹਵਾ ਦੀ ਗਤੀ",
     "smartAlerts": "ਸਮਾਰਟ ਮੌਸਮ ਖੇਤੀ ਸਲਾਹ",
-    "fiveDayForecast": "5-ਦਿਨਾਂ ਦਾ ਖੇਤੀ ਮੌਸਮ ਅੰਦਾਜ਼ਾ"
+    "fiveDayForecast": "5-ਦਿਨਾਂ ਦਾ ਖੇਤੀ ਮੌਸਮ ਅੰਦਾਜ਼ਾ",
+    "rainProb": "ਮੀਂਹ ਦੀ ਸੰਭਾਵਨਾ",
+    "alerts": "ਸਮਾਰਟ ਮੌਸਮ ਖੇਤੀ ਸਲਾਹ",
+    "forecast": "5-ਦਿਨਾਂ ਦਾ ਖੇਤੀ ਮੌਸਮ ਅੰਦਾਜ਼ਾ"
   },
   "alerts": {
     "title": "ਸੂਚਨਾਵਾਂ ਤੇ ਚੇਤਾਵਨੀਆਂ",

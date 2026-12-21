@@ -58,7 +58,7 @@ export default function VoiceFormField({
           <span>{label} {required && <span className="text-red-500">*</span>}</span>
           <span className="text-[10px] text-emerald-700 font-semibold lowercase flex items-center gap-1">
             <Mic className="w-2.5 h-2.5" />
-            <span>{t('swar.speakToFill') || 'बोलकर भरें'}</span>
+            <span>{t('swar.speakToFill', 'बोलकर भरें')}</span>
           </span>
         </label>
       )}
@@ -97,7 +97,7 @@ export default function VoiceFormField({
         <div className="p-2 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs animate-in fade-in">
           <div className="flex items-center gap-1.5 truncate">
             <span className="text-emerald-800 font-bold">
-              {t('swar.confirmTitle') || 'दर्ज करें:'}
+              {t('swar.confirmTitle', 'दर्ज करें:')}
             </span>
             <span className="font-extrabold text-slate-900 bg-white px-2 py-0.5 rounded border border-emerald-200">
               {pendingValue} {unit}

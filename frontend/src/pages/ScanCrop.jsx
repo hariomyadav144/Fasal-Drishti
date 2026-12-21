@@ -913,7 +913,7 @@ export default function ScanCrop({ setActiveTab }) {
                   <p className="text-xs font-bold text-amber-950">
                     {lang === 'hi' 
                       ? `आपने पहले ${new Date(previousScanContext.scanDate).toLocaleDateString('hi-IN')} को इस फसल को स्कैन किया था (${previousScanContext.detectedProblem})।`
-                      : `${t('diagnose.scannedPreviously') || 'You previously scanned this crop on'} ${new Date(previousScanContext.scanDate).toLocaleDateString(lang === 'pa' ? 'pa-IN' : (lang === 'mr' ? 'mr-IN' : (lang === 'gu' ? 'gu-IN' : 'en-IN')))} (${previousScanContext.detectedProblem}).`}
+                      : `${t('diagnose.scannedPreviously', 'You previously scanned this crop on')} ${new Date(previousScanContext.scanDate).toLocaleDateString(lang === 'pa' ? 'pa-IN' : (lang === 'mr' ? 'mr-IN' : (lang === 'gu' ? 'gu-IN' : 'en-IN')))} (${previousScanContext.detectedProblem}).`}
                   </p>
                 </div>
               </div>

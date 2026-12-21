@@ -1,4 +1,5 @@
 const { GoogleGenAI } = require('@google/genai');
+const { getActiveModel } = require('./geminiService');
 
 /**
  * Fasal Drishti - Crop Scan Comparison Engine
@@ -171,7 +172,7 @@ Return a STRICT JSON object with these EXACT keys (no markdown formatting, no co
 }`;
 
       const response = await ai.models.generateContent({
-        model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+        model: getActiveModel(),
         contents: prompt,
         config: {
           responseMimeType: 'application/json',

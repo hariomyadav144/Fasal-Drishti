@@ -664,8 +664,7 @@ export default function FieldMap({
 
   // Internal helper to commit a validated point to boundary list
   const commitPointToBoundary = useCallback((point) => {
-    const hasLegacyPoints = isLegacyMockPolygon(boundaryPoints) || 
-      (Array.isArray(boundaryPoints) && (boundaryPoints.length === 7 || boundaryPoints.length === 8)) ||
+    const hasLegacyPoints = isLegacyMockPolygon(boundaryPoints) ||
       (Array.isArray(boundaryPoints) && boundaryPoints.some(p => Math.abs(Number(p.lat) - 20.174) < 0.05 && Math.abs(Number(p.lng) - 73.985) < 0.05));
 
     let updated;

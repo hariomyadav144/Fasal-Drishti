@@ -79,6 +79,7 @@ const askAdvisor = async (req, res) => {
     let savedRec = null;
     if (userId) {
       try {
+        const activeCrop = await Crop.findOne({ farmerId: userId, isCurrent: true }).catch(() => null);
         savedRec = await Recommendation.create({
           farmerId: userId,
           cropId: activeCrop ? activeCrop._id : null,

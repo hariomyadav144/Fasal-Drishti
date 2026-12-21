@@ -1169,27 +1169,37 @@ export default function FieldMonitoringPage({ setActiveTab }) {
               {/* Real Spatial Zones Breakdown */}
               {sat.spatialZones && sat.spatialZones.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {sat.spatialZones.map((zone) => (
-                    <div
-                      key={zone.zoneId}
-                      className="p-3.5 rounded-xl bg-slate-900/80 border border-emerald-500/30 text-white space-y-1.5 shadow-sm"
-                    >
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-emerald-300">{zone.name}</span>
-                        <span className="text-emerald-400 font-extrabold">{zone.healthScore}% Health</span>
+                  {sat.spatialZones.map((zone, zIdx) => {
+                    const zoneNdvi = zone.ndvi ?? zone.ndviMean;
+                    const zoneHealth = zone.healthScore ?? (zoneNdvi !== undefined ? Math.min(98, Math.max(40, Math.round(zoneNdvi * 112))) : 85);
+                    return (
+                      <div
+                        key={zone.zoneId || zone.id || zone.name || zone.zone || zIdx}
+                        className="p-3.5 rounded-xl bg-slate-900/80 border border-emerald-500/30 text-white space-y-1.5 shadow-sm"
+                      >
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-emerald-300">{zone.name || zone.zone || `Zone ${zIdx + 1}`}</span>
+                          <span className="text-emerald-400 font-extrabold">{zoneHealth}% Health</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[10px] text-slate-400 font-mono">
+                          <span>NDVI {zoneNdvi !== undefined ? Number(zoneNdvi).toFixed(2) : 'N/A'}</span>
+                          {zone.areaAcres !== undefined && (
+                            <>
+                              <span>•</span>
+                              <span>{zone.areaAcres} Acres</span>
+                            </>
+                          )}
+                          <span>•</span>
+                          <span className="text-emerald-400">{zone.status || 'Active'}</span>
+                        </div>
+                        {zone.observation && (
+                          <p className="text-[11px] text-slate-300 leading-tight">
+                            {zone.observation}
+                          </p>
+                        )}
                       </div>
-                      <div className="flex items-center gap-2 text-[10px] text-slate-400 font-mono">
-                        <span>NDVI {zone.ndvi}</span>
-                        <span>•</span>
-                        <span>{zone.areaAcres} Acres</span>
-                        <span>•</span>
-                        <span className="text-emerald-400">{zone.status}</span>
-                      </div>
-                      <p className="text-[11px] text-slate-300 leading-tight">
-                        {zone.observation}
-                      </p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="w-full p-6 text-center bg-slate-900/70 rounded-xl border border-slate-800 text-slate-300 space-y-2">
@@ -1652,7 +1662,7 @@ export default function FieldMonitoringPage({ setActiveTab }) {
                 <span className={`text-sm font-black ${
                   (comparisonData.deltas?.moistureDelta || 0) >= 0 ? 'text-sky-700' : 'text-amber-700'
                 }`}>
-                  {comparisonData.previous?.moistureStatus?.moistureScore ?? 0} → {comparisonData.current?.moistureStatus?.moistureScore ?? 0}
+                  {(comparisonData.previous?.moistureStatus?.moistureScore ?? comparisonData.previous?.moistureStatus?.indicatorScore ?? 0)} → {(comparisonData.current?.moistureStatus?.moistureScore ?? comparisonData.current?.moistureStatus?.indicatorScore ?? 0)}
                   {' '}({(comparisonData.deltas?.moistureDelta || 0) >= 0 ? `+${comparisonData.deltas?.moistureDelta ?? 0}` : (comparisonData.deltas?.moistureDelta ?? 0)})
                 </span>
               </div>

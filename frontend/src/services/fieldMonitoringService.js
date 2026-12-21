@@ -606,58 +606,26 @@ export async function compareFieldObservations(fieldId, period = '7d', fieldPayl
     areaAcres: fieldPayload?.areaAcres
   };
 
-  const candidateBases = [
-    (typeof api !== 'undefined' && api.defaults?.baseURL) || 'https://krishi-drishti-pykj.onrender.com/api',
-    'https://krishi-drishti-pykj.onrender.com/api',
-    'http://localhost:5000/api'
-  ];
+  // 1. Query real Copernicus Sentinel-2 & Open-Meteo pipeline on backend via authenticated api client
+  try {
+    const res = await api.post(`/field-monitoring/compare/${fieldId}`, payload, { timeout: 12000 });
+    if (res.data?.success && res.data?.canCompare && res.data?.current && res.data?.previous) {
+      try {
+        localStorage.setItem(`krishi_cached_compare_${fieldId}_${period}`, JSON.stringify(res.data));
+      } catch (_) {}
+      return res.data;
+    }
+  } catch (_) {}
 
-  // 1. Query real Copernicus Sentinel-2 & Open-Meteo pipeline on backend
-  for (const base of candidateBases) {
-    if (!base) continue;
-    const cleanBase = base.replace(/\/+$/, '');
-    try {
-      const controller = new AbortController();
-      const tId = setTimeout(() => controller.abort(), 12000);
-      const res = await fetch(`${cleanBase}/field-monitoring/compare/${fieldId}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: controller.signal
-      });
-      clearTimeout(tId);
-
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.success && data?.canCompare && data?.current && data?.previous) {
-          try {
-            localStorage.setItem(`krishi_cached_compare_${fieldId}_${period}`, JSON.stringify(data));
-          } catch (_) {}
-          return data;
-        }
-      }
-    } catch (_) {}
-
-    // Fallback attempt via GET
-    try {
-      const controller = new AbortController();
-      const tId = setTimeout(() => controller.abort(), 8000);
-      const res = await fetch(`${cleanBase}/field-monitoring/compare/${fieldId}?period=${period}`, {
-        signal: controller.signal
-      });
-      clearTimeout(tId);
-
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.success && data?.canCompare && data?.current && data?.previous) {
-          try {
-            localStorage.setItem(`krishi_cached_compare_${fieldId}_${period}`, JSON.stringify(data));
-          } catch (_) {}
-          return data;
-        }
-      }
-    } catch (_) {}
-  }
+  try {
+    const res = await api.get(`/field-monitoring/compare/${fieldId}?period=${period}`, { timeout: 8000 });
+    if (res.data?.success && res.data?.canCompare && res.data?.current && res.data?.previous) {
+      try {
+        localStorage.setItem(`krishi_cached_compare_${fieldId}_${period}`, JSON.stringify(res.data));
+      } catch (_) {}
+      return res.data;
+    }
+  } catch (_) {}
 
   // 2. Offline / API Failure handling (Requirement 19):
   // Check cached verified observations; show last valid observation; clearly mark as cached.

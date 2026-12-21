@@ -165,7 +165,8 @@
     "uploadOrSelectPrompt": "దయచేసి స్కాన్ చేయడానికి పంట ఫోటోను ఎంచుకోండి లేదా అప్‌లోడ్ చేయండి.",
     "diagnosisError": "AI వ్యాధి నిర్ధారణలో లోపం ఏర్పడింది. మళ్లీ ప్రయత్నించండి.",
     "compareError": "మునుపటి స్కాన్‌తో పోల్చడంలో లోపం ఏర్పడింది.",
-    "autoCropSubtext": "Upload or capture any crop photo (Wheat, Rice, Tomato, Potato, Cotton, etc.) — AI will detect it automatically."
+    "autoCropSubtext": "Upload or capture any crop photo (Wheat, Rice, Tomato, Potato, Cotton, etc.) — AI will detect it automatically.",
+    "scannedPreviously": "మీరు గతంలో ఈ పంటను స్కాన్ చేశారు"
   },
   "advisor": {
     "title": "స్వర్ (SWAR) — AI వ్యవసాయ సలహాదారు",
@@ -237,7 +238,8 @@
     "speechNotSupported": "ఈ పరికరంలో వాయిస్ గుర్తింపు అందుబాటులో లేదు.",
     "busyError": "స్వర్ ప్రస్తుతం బిజీగా ఉంది. దయచేసి కాసేపటి తర్వాత ప్రయత్నించండి.",
     "openSettings": "యాప్ సెట్టింగ్స్ తెరవండి (అనుమతి ఇవ్వండి)",
-    "speakToFill": "మాట్లాడండి"
+    "speakToFill": "మాట్లాడండి",
+    "confirmTitle": "నమోదు చేయండి:"
   },
   "mandi": {
     "title": "लाइव मंडी भाव व AI मूल्य पूर्वानुमान",
@@ -314,7 +316,10 @@
     "humidity": "हवा में नमी",
     "windSpeed": "हवा की गति",
     "smartAlerts": "स्मार्ट मौसम कृषि सलाह",
-    "fiveDayForecast": "5-दिन का कृषि मौसम अनुमान"
+    "fiveDayForecast": "5-दिन का कृषि मौसम अनुमान",
+    "rainProb": "बारिश की संभावना",
+    "alerts": "स्मार्ट मौसम कृषि सलाह",
+    "forecast": "5-दिन का कृषि मौसम अनुमान"
   },
   "alerts": {
     "title": "सूचनाएं एवं चेतावनियां",

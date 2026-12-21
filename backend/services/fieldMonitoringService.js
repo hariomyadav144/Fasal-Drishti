@@ -7,6 +7,7 @@ const FieldActionItem = require('../models/FieldActionItem');
 const { getCopernicusAccessToken } = require('./copernicusService');
 const { classifySatelliteCropCondition } = require('./cropClassificationEngine');
 const { evaluateHarvestCondition, FIELD_CONDITIONS } = require('./harvestDetectionService');
+const { getActiveModel } = require('./geminiService');
 const { GoogleGenAI } = require('@google/genai');
 const persistentStore = require('../utils/persistentStore');
 const {
@@ -108,8 +109,6 @@ async function fetchFieldAgroMeteorology(lat, lon) {
   };
 }
 
-/**
- * Fetch and process Sentinel-2 / Copernicus multispectral telemetry
 /**
  * Helper to determine Indian agro-climatic region from GPS coordinates
  */
@@ -702,7 +701,7 @@ Return strict JSON (no markdown):
 }`;
 
       const res = await ai.models.generateContent({
-        model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+        model: getActiveModel(),
         contents: prompt,
         config: { responseMimeType: 'application/json', temperature: 0.2 }
       });

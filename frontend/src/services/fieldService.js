@@ -112,7 +112,6 @@ export function getUserStorageKey(baseKey, userId) {
  */
 export function isLegacyMockPolygon(points) {
   if (!Array.isArray(points) || points.length === 0) return false;
-  if (points.length === 7 || points.length === 8) return true;
   return points.some(p => {
     const lat = Number(p?.lat);
     const lng = Number(p?.lng);

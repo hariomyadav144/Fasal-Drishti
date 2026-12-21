@@ -373,11 +373,12 @@ async function getNearbyMandiRates({ latitude, longitude, radius = 75, commodity
 
   // Attach distance to records matching nearby markets
   const enrichedData = (ratesResult.data || []).map((record) => {
+    const rawMarket = (record.marketRaw || record.market || '').toLowerCase();
     const matchedMandi = nearbyMandis.find(
       (m) =>
-        m.state.toLowerCase() === record.state.toLowerCase() &&
-        (m.market_name.toLowerCase().includes(record.marketRaw.toLowerCase()) ||
-          record.market.toLowerCase().includes(m.market_name.toLowerCase()))
+        m.state.toLowerCase() === (record.state || '').toLowerCase() &&
+        (m.market_name.toLowerCase().includes(rawMarket) ||
+          (record.market || '').toLowerCase().includes(m.market_name.toLowerCase()))
     );
 
     return {

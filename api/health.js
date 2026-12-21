@@ -13,7 +13,7 @@ module.exports = (req, res) => {
     status: 'ok',
     success: true,
     geminiConfigured,
-    model: process.env.GEMINI_MODEL || 'gemini-3.7-flash',
+    model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
     app: 'FASAL DRISHTI API (Serverless)',
     tagline: 'From Space to Soil',
     timestamp: new Date().toISOString()

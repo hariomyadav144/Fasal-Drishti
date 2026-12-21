@@ -165,7 +165,8 @@
     "uploadOrSelectPrompt": "કૃપા કરીને સ્કેન કરવા માટે પાકનો ફોટો પસંદ કરો અથવા અપલોડ કરો.",
     "diagnosisError": "AI રોગ નિદાનમાં ભૂલ આવી. ફરી પ્રયાસ કરો.",
     "compareError": "પાછલા સ્કેન સાથે સરખામણી કરવામાં ભૂલ આવી.",
-    "autoCropSubtext": "Upload or capture any crop photo (Wheat, Rice, Tomato, Potato, Cotton, etc.) — AI will detect it automatically."
+    "autoCropSubtext": "Upload or capture any crop photo (Wheat, Rice, Tomato, Potato, Cotton, etc.) — AI will detect it automatically.",
+    "scannedPreviously": "તમે અગાઉ આ પાક સ્કેન કર્યો હતો"
   },
   "advisor": {
     "title": "સ્વર (SWAR) — AI કૃષિ સલાહકાર",
@@ -237,7 +238,8 @@
     "speechNotSupported": "આ ઉપકરણ પર અવાજ ઓળખ સમર્થિત નથી.",
     "busyError": "સ્વર અત્યારે વ્યસ્ત છે. કૃપા કરીને થોડી વાર પછી પૂછો.",
     "openSettings": "એપ સેટિંગ્સ ખોલો (પરવાનગી આપો)",
-    "speakToFill": "બોલો"
+    "speakToFill": "બોલો",
+    "confirmTitle": "દાખલ કરો:"
   },
   "mandi": {
     "title": "लाइव मंडी भाव व AI मूल्य पूर्वानुमान",
@@ -314,7 +316,10 @@
     "humidity": "हवा में नमी",
     "windSpeed": "हवा की गति",
     "smartAlerts": "स्मार्ट मौसम कृषि सलाह",
-    "fiveDayForecast": "5-दिन का कृषि मौसम अनुमान"
+    "fiveDayForecast": "5-दिन का कृषि मौसम अनुमान",
+    "rainProb": "बारिश की संभावना",
+    "alerts": "स्मार्ट मौसम कृषि सलाह",
+    "forecast": "5-दिन का कृषि मौसम अनुमान"
   },
   "alerts": {
     "title": "सूचनाएं एवं चेतावनियां",

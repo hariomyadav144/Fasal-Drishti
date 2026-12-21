@@ -378,32 +378,39 @@ export default function WeatherPage() {
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {smartAlerts.map((alert, idx) => (
-              <div 
-                key={idx}
-                className={`p-4 rounded-2xl border transition shadow-xs flex items-start gap-3 ${
-                  alert.severity === 'critical'
-                    ? 'bg-red-50/80 border-red-200 text-red-950'
-                    : alert.severity === 'warning'
-                    ? 'bg-amber-50/80 border-amber-200 text-amber-950'
-                    : 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
-                }`}
-              >
-                <div className={`p-2 rounded-xl shrink-0 ${
-                  alert.severity === 'critical'
-                    ? 'bg-red-200 text-red-800'
-                    : alert.severity === 'warning'
-                    ? 'bg-amber-200 text-amber-800'
-                    : 'bg-emerald-200 text-emerald-800'
-                }`}>
-                  <AlertCircle className="w-5 h-5" />
+            {smartAlerts.map((alert, idx) => {
+              const sev = alert.severity || (alert.priority === 'high' ? 'critical' : (alert.priority === 'medium' ? 'warning' : 'info'));
+              const alertTitle = lang === 'hi' ? (alert.titleHi || alert.title) : alert.title;
+              const alertDesc = lang === 'hi'
+                ? (alert.messageHi || alert.description || alert.message)
+                : (alert.description || alert.message || alert.messageHi);
+              return (
+                <div
+                  key={idx}
+                  className={`p-4 rounded-2xl border transition shadow-xs flex items-start gap-3 ${
+                    sev === 'critical'
+                      ? 'bg-red-50/80 border-red-200 text-red-950'
+                      : sev === 'warning'
+                      ? 'bg-amber-50/80 border-amber-200 text-amber-950'
+                      : 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
+                  }`}
+                >
+                  <div className={`p-2 rounded-xl shrink-0 ${
+                    sev === 'critical'
+                      ? 'bg-red-200 text-red-800'
+                      : sev === 'warning'
+                      ? 'bg-amber-200 text-amber-800'
+                      : 'bg-emerald-200 text-emerald-800'
+                  }`}>
+                    <AlertCircle className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-black uppercase tracking-wider">{alertTitle}</h4>
+                    <p className="text-xs mt-1 leading-relaxed">{alertDesc}</p>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="text-xs font-black uppercase tracking-wider">{alert.title}</h4>
-                  <p className="text-xs mt-1 leading-relaxed">{alert.description}</p>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

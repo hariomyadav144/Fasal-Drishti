@@ -165,7 +165,8 @@
     "uploadOrSelectPrompt": "कृपया स्कॅन करण्यासाठी पिकाचा फोटो निवडा किंवा अपलोड करा.",
     "diagnosisError": "AI रोग निदानात त्रुटी आली. पुन्हा प्रयत्न करा.",
     "compareError": "मागील स्कॅनशी तुलना करताना त्रुटी आली.",
-    "autoCropSubtext": "Upload or capture any crop photo (Wheat, Rice, Tomato, Potato, Cotton, etc.) — AI will detect it automatically."
+    "autoCropSubtext": "Upload or capture any crop photo (Wheat, Rice, Tomato, Potato, Cotton, etc.) — AI will detect it automatically.",
+    "scannedPreviously": "तुम्ही यापूर्वी हे पीक स्कॅन केले होते"
   },
   "advisor": {
     "title": "स्वर (SWAR) — AI कृषी सल्लागार",
@@ -237,7 +238,8 @@
     "speechNotSupported": "या डिव्हाइसवर व्हॉइस रेकग्निशन समर्थित नाही.",
     "busyError": "स्वर सध्या व्यस्त आहे. कृपया थोड्या वेळाने विचारा.",
     "openSettings": "अॅप सेटिंग्ज उघडा (परवानगी द्या)",
-    "speakToFill": "बोला"
+    "speakToFill": "बोला",
+    "confirmTitle": "नोंदवा:"
   },
   "mandi": {
     "title": "थेट कृषी बाजार भाव (मंडी भाव)",
@@ -314,7 +316,10 @@
     "humidity": "हवेतील आर्द्रता",
     "windSpeed": "वाऱ्याचा वेग",
     "smartAlerts": "स्मार्ट हवामान कृषी सल्ला",
-    "fiveDayForecast": "5-दिवसीय कृषी हवामान अंदाज"
+    "fiveDayForecast": "5-दिवसीय कृषी हवामान अंदाज",
+    "rainProb": "पावसाची शक्यता",
+    "alerts": "स्मार्ट हवामान कृषी सल्ला",
+    "forecast": "5-दिवसीय कृषी हवामान अंदाज"
   },
   "alerts": {
     "title": "सूचना व चेतावणी",

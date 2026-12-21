@@ -165,7 +165,8 @@
     "listenDiagnosis": "Listen to Diagnosis & Treatment:",
     "uploadOrSelectPrompt": "Please upload or select a crop photo to scan.",
     "diagnosisError": "Error running AI crop disease diagnosis.",
-    "compareError": "Error comparing with previous scan."
+    "compareError": "Error comparing with previous scan.",
+    "scannedPreviously": "You previously scanned this crop on"
   },
   "advisor": {
     "title": "SWAR — Smart AI Agriculture Voice Advisor",
@@ -237,7 +238,8 @@
     "speechNotSupported": "Speech Recognition is not supported on this device.",
     "busyError": "SWAR is temporarily busy. Please try again shortly.",
     "openSettings": "Open App Settings (Allow Mic)",
-    "speakToFill": "Speak to SWAR"
+    "speakToFill": "Speak to SWAR",
+    "confirmTitle": "Enter value:"
   },
   "mandi": {
     "title": "Live Mandi Market Rates & AI Price Predictor",
@@ -314,7 +316,10 @@
     "humidity": "Humidity",
     "windSpeed": "Wind Speed",
     "smartAlerts": "Smart Farming Weather Advisories",
-    "fiveDayForecast": "5-Day Agricultural Forecast"
+    "fiveDayForecast": "5-Day Agricultural Forecast",
+    "rainProb": "Rain Probability",
+    "alerts": "Smart Farming Weather Advisories",
+    "forecast": "5-Day Agricultural Forecast"
   },
   "alerts": {
     "title": "Alerts & Notifications",
