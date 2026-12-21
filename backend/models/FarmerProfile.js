@@ -13,18 +13,15 @@ const farmerProfileSchema = new mongoose.Schema({
   },
   state: {
     type: String,
-    required: true,
-    default: 'Uttar Pradesh',
+    default: '',
   },
   district: {
     type: String,
-    required: true,
-    default: 'Gorakhpur',
+    default: '',
   },
   village: {
     type: String,
-    required: true,
-    default: 'Sahajanwa',
+    default: '',
   },
   pincode: {
     type: String,

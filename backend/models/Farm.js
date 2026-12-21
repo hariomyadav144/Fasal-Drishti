@@ -23,13 +23,13 @@ const farmSchema = new mongoose.Schema({
   },
   soilType: {
     type: String,
-    enum: ['Alluvial', 'Black Soil / Regur', 'Red & Yellow', 'Laterite', 'Sandy Loam', 'Clayey'],
-    default: 'Black Soil / Regur',
+    enum: ['', 'Alluvial', 'Black Soil / Regur', 'Red & Yellow', 'Laterite', 'Sandy Loam', 'Clayey'],
+    default: '',
   },
   irrigationMethod: {
     type: String,
-    enum: ['Drip Irrigation', 'Sprinkler System', 'Flood / Canal', 'Tube Well', 'Rainfed'],
-    default: 'Drip Irrigation',
+    enum: ['', 'Drip Irrigation', 'Sprinkler System', 'Flood / Canal', 'Tube Well', 'Rainfed'],
+    default: '',
   },
   soilPh: {
     type: Number,
