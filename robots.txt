@@ -8,11 +8,9 @@ Allow: /Fasal-Drishti/sitemap.xml
 Allow: /Fasal-Drishti/privacy-policy.html
 Allow: /Fasal-Drishti/logo.png
 
-# Protect private farmer records, internal dashboards, and API endpoints
+# Protect backend API endpoints
 Disallow: /Fasal-Drishti/api/
 Disallow: /api/
-Disallow: /Fasal-Drishti/#/profile
-Disallow: /Fasal-Drishti/#/admin
 
 # Googlebot specific rules
 User-agent: Googlebot
