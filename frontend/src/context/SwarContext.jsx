@@ -18,6 +18,7 @@ export const SwarProvider = ({ children }) => {
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [transcript, setTranscript] = useState('');
+  const [speechResultId, setSpeechResultId] = useState(0);
   const [swarResponse, setSwarResponse] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -34,6 +35,9 @@ export const SwarProvider = ({ children }) => {
   
   const recognitionRef = useRef(null);
   const synthRef = useRef(typeof window !== 'undefined' ? window.speechSynthesis : null);
+  const latestTranscriptRef = useRef('');
+  const isSpeechSupported =
+    typeof window !== 'undefined' && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
 
   // Initialize Speech Recognition for active language
   useEffect(() => {
@@ -51,9 +55,10 @@ export const SwarProvider = ({ children }) => {
 
       recognition.onresult = (event) => {
         let currentTranscript = '';
-        for (let i = event.resultIndex; i < event.results.length; i++) {
+        for (let i = 0; i < event.results.length; i++) {
           currentTranscript += event.results[i][0].transcript;
         }
+        latestTranscriptRef.current = currentTranscript;
         setTranscript(currentTranscript);
       };
 
@@ -70,6 +75,9 @@ export const SwarProvider = ({ children }) => {
 
       recognition.onend = () => {
         setIsListening(false);
+        if (latestTranscriptRef.current && latestTranscriptRef.current.trim()) {
+          setSpeechResultId((prev) => prev + 1);
+        }
       };
 
       recognitionRef.current = recognition;
@@ -170,6 +178,7 @@ export const SwarProvider = ({ children }) => {
 
   const startListening = async () => {
     if (isSpeaking) stopSpeaking();
+    latestTranscriptRef.current = '';
     setTranscript('');
     setErrorMessage('');
     setPermissionDenied(false);
@@ -272,6 +281,8 @@ export const SwarProvider = ({ children }) => {
       isListening,
       isSpeaking,
       transcript,
+      speechResultId,
+      isSpeechSupported,
       swarResponse,
       loading,
       errorMessage,

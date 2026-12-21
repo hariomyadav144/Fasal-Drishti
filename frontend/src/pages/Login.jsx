@@ -11,8 +11,12 @@ import {
   CheckCircle2,
   RotateCcw,
   ArrowLeft,
+  Mic,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import api, { normalizePhone } from '../services/api';
+import VoiceFormChatbot, { FieldMicButton } from '../components/VoiceFormChatbot';
 
 export default function Login({ onNavigateRegister, onNavigateAdmin }) {
   const { login } = useAuth();
@@ -48,6 +52,15 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [cooldown, setCooldown] = useState(0);
   const [successMessage, setSuccessMessage] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [activeVoiceField, setActiveVoiceField] = useState(null);
+  const [voiceNotice, setVoiceNotice] = useState(null);
+  const [botOpen, setBotOpen] = useState(false);
+
+  const showFieldHint = (msg, isErr = false) => {
+    setVoiceNotice({ msg, isErr });
+    setTimeout(() => setVoiceNotice(null), 4000);
+  };
 
   useEffect(() => {
     let timer;
@@ -68,7 +81,7 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
     setError('');
     setErrorCode('');
 
@@ -281,16 +294,40 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
 
           {mode === 'login' && (
             <>
-              <div className="mb-4">
-                <h2 className="text-base font-extrabold text-slate-900">
-                  {lang === 'hi' ? 'किसान लॉग इन' : 'Farmer Login'}
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {lang === 'hi'
-                    ? 'अपने पंजीकृत मोबाइल नंबर और पासवर्ड से लॉग इन करें'
-                    : 'Sign in with your registered mobile number and password'}
-                </p>
+              <div className="mb-4 flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    {lang === 'hi' ? 'किसान लॉग इन' : 'Farmer Login'}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {lang === 'hi'
+                      ? 'अपने पंजीकृत मोबाइल नंबर और पासवर्ड से लॉग इन करें'
+                      : 'Sign in with your registered mobile number and password'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  id="login-open-voice-bot-btn"
+                  onClick={() => setBotOpen(true)}
+                  className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-extrabold transition shadow-2xs"
+                  title={lang === 'hi' ? 'बोलकर फॉर्म भरें' : 'Fill by Voice AI'}
+                >
+                  <Mic className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>{lang === 'hi' ? 'बोलकर भरें' : 'Voice Fill'}</span>
+                </button>
               </div>
+
+              {voiceNotice && (
+                <div
+                  className={`mb-3 p-2.5 rounded-xl text-xs font-semibold ${
+                    voiceNotice.isErr
+                      ? 'bg-amber-50 border border-amber-200 text-amber-900'
+                      : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                  }`}
+                >
+                  {voiceNotice.msg}
+                </div>
+              )}
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
@@ -311,8 +348,17 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder={t('auth.mobilePlaceholder', 'Enter 10-digit mobile number')}
-                      className="block w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none transition"
+                      className="block w-full pl-10 pr-11 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none transition"
                     />
+                    <div className="absolute inset-y-0 right-1.5 flex items-center">
+                      <FieldMicButton
+                        fieldKey="phone"
+                        activeField={activeVoiceField}
+                        setActiveField={setActiveVoiceField}
+                        onValueParsed={(v) => setPhone(v)}
+                        onStatusHint={showFieldHint}
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -344,13 +390,30 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
                     </div>
                     <input
                       id="login-password"
-                      type="password"
+                      type={showPassword ? 'text' : 'password'}
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={t('auth.passwordPlaceholder', 'Enter your password')}
-                      className="block w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none transition"
+                      className="block w-full pl-10 pr-20 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none transition"
                     />
+                    <div className="absolute inset-y-0 right-1.5 flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((s) => !s)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                        title={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                      <FieldMicButton
+                        fieldKey="password"
+                        activeField={activeVoiceField}
+                        setActiveField={setActiveVoiceField}
+                        onValueParsed={(v) => setPassword(v)}
+                        onStatusHint={showFieldHint}
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -641,6 +704,23 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
           )}
         </div>
       </div>
+
+      {mode === 'login' && (
+        <VoiceFormChatbot
+          mode="login"
+          values={{ phone, password }}
+          onFillField={(fieldKey, value) => {
+            if (fieldKey === 'phone') setPhone(value);
+            if (fieldKey === 'password') setPassword(value);
+          }}
+          onSubmitForm={handleSubmit}
+          onSwitchMode={(target) => {
+            if (target === 'register' && onNavigateRegister) onNavigateRegister();
+          }}
+          isOpenExternal={botOpen}
+          onToggleOpen={setBotOpen}
+        />
+      )}
     </div>
   );
 }

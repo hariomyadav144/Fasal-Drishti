@@ -36,7 +36,7 @@ import CropHistory from './pages/CropHistory';
 import FieldMonitoringPage from './pages/FieldMonitoringPage';
 
 const VALID_TABS = [
-  'home', 'field-monitoring', 'monitoring', 'field-mapping', 'mapping', 'diagnose', 'history', 'advice', 'mandi', 'fertilizer', 
+  'home', 'register', 'field-monitoring', 'monitoring', 'field-mapping', 'mapping', 'diagnose', 'history', 'advice', 'mandi', 'fertilizer', 
   'satellite', 'schemes', 'outbreak', 'plans', 'weather', 
   'alerts', 'profile', 'insights', 'expert', 'admin', 'admin-login'
 ];
@@ -172,19 +172,28 @@ function MainApp() {
         />
       );
     }
-    if (authView === 'register') {
+    if (activeTab === 'register' || authView === 'register') {
       return (
         <Suspense fallback={<TabLoadingSkeleton />}>
           <Register
-            onNavigateLogin={() => setAuthView('login')}
-            onRegistered={() => setActiveTab('home')}
+            onNavigateLogin={() => {
+              setAuthView('login');
+              setActiveTab('home');
+            }}
+            onRegistered={() => {
+              setAuthView('login');
+              setActiveTab('home');
+            }}
           />
         </Suspense>
       );
     }
     return (
       <Login
-        onNavigateRegister={() => setAuthView('register')}
+        onNavigateRegister={() => {
+          setAuthView('register');
+          setActiveTab('register');
+        }}
         onNavigateAdmin={() => {
           setAuthView('admin-login');
           setActiveTab('admin-login');
