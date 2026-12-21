@@ -307,6 +307,23 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
                   <span>{lang === 'hi' ? 'नया किसान खाता बनाएं (Register)' : 'Create New Farmer Account'}</span>
                 </button>
               )}
+              {(errorCode === 'WRONG_PASSWORD' || errorCode === 'INVALID_CREDENTIALS') && mode === 'login' && (
+                <button
+                  type="button"
+                  id="login-error-otp-reset-btn"
+                  onClick={() => {
+                    setForgotPhone(String(phone).replace(/\D/g, '').slice(-10));
+                    setError('');
+                    setErrorCode('');
+                    setSuccessMessage('');
+                    setMode('forgot_phone');
+                  }}
+                  className="mt-2 w-full py-2 px-3 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg flex items-center justify-center gap-1.5 transition shadow-2xs"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>{lang === 'hi' ? 'मोबाइल OTP से नया पासवर्ड बनाएं' : 'Reset Password via Mobile OTP'}</span>
+                </button>
+              )}
             </div>
           )}
 
