@@ -199,9 +199,12 @@ export const AuthProvider = ({ children }) => {
     return Boolean((savedToken || savedRefresh) && !cachedUser);
   });
 
-  const setUser = (u) => {
-    setUserState(u);
-    persistSession(token, u, profile, farm, currentCrop);
+  const setUser = (updater) => {
+    setUserState((prev) => {
+      const nextUser = typeof updater === 'function' ? updater(prev) : updater;
+      persistSession(token || localStorage.getItem('krishi_token'), nextUser, profile, farm, currentCrop);
+      return nextUser;
+    });
   };
 
   const setProfile = (p) => {

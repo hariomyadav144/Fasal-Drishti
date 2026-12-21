@@ -45,10 +45,18 @@ const completeOnboarding = async (req, res) => {
 
     if (!isDbConnected()) {
       const updatedUser = updateStatelessUser(userId, { ...(name ? { name } : {}), isOnboarded: true });
+      persistentStore.updateUser(String(userId), { ...(name ? { name } : {}), isOnboarded: true });
 
       const locationStr = location || ((village && district) 
         ? `${village}, ${district}, ${state || ''}`.replace(/, $/, '') 
         : (state || ''));
+
+      persistentStore.saveProfile(String(userId), {
+        state: state || '',
+        district: district || '',
+        village: village || '',
+        location: locationStr,
+      });
 
       const profile = saveStatelessProfile(userId, {
         state: state || '',
@@ -57,15 +65,22 @@ const completeOnboarding = async (req, res) => {
         location: locationStr
       });
 
-      const farm = saveStatelessFarm(userId, {
+      const farmPayload = {
         farmName: farmName || (name || req.user.name ? `${name || req.user.name}'s Farm` : 'Farm'),
         farmSize: Number(farmSize) || 0,
         landUnit: landUnit || 'Acres',
         soilType: soilType || '',
         irrigationMethod: irrigationMethod || '',
-      });
+      };
+      persistentStore.saveFarm(String(userId), farmPayload);
+      const farm = saveStatelessFarm(userId, farmPayload);
 
       if (mainCrop) {
+        persistentStore.addCrop(String(userId), {
+          cropName: mainCrop,
+          areaAllocated: Number(farmSize) || 0,
+          isCurrent: true,
+        });
         addStatelessCrop(userId, {
           cropName: mainCrop,
           areaAllocated: Number(farmSize) || 0,

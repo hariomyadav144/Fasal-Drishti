@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const User = require('../models/User');
 const FarmerProfile = require('../models/FarmerProfile');
 const Farm = require('../models/Farm');
+const Field = require('../models/Field');
 const Crop = require('../models/Crop');
 const Alert = require('../models/Alert');
 const persistentStore = require('../utils/persistentStore');
@@ -137,12 +138,17 @@ async function buildAuthenticatedPayload(user, { rememberMe = true, oldRefreshTo
   let profile = null;
   let farm = null;
   let currentCrop = null;
+  let dbFields = [];
 
   if (isDbConnected()) {
     try {
       profile = await FarmerProfile.findOne({ userId });
       farm = await Farm.findOne({ farmerId: userId });
       currentCrop = await Crop.findOne({ farmerId: userId, isCurrent: true });
+      const rawFields = await Field.find({ $or: [{ farmerId: userId }, { user: userId }] }).sort({ createdAt: -1 });
+      if (Array.isArray(rawFields) && rawFields.length > 0) {
+        dbFields = rawFields.map(f => (f.toObject ? f.toObject() : f));
+      }
     } catch (_) {}
   }
 
@@ -153,7 +159,17 @@ async function buildAuthenticatedPayload(user, { rememberMe = true, oldRefreshTo
     if (!currentCrop) currentCrop = storeData.currentCrop;
   }
 
-  const fields = persistentStore.getFields(userId);
+  const diskFields = persistentStore.getFields(userId) || [];
+  const mergedFieldsMap = new Map();
+  diskFields.forEach(f => {
+    const key = (f.id || f._id || '').toString();
+    if (key) mergedFieldsMap.set(key, f);
+  });
+  dbFields.forEach(f => {
+    const key = (f.id || f._id || '').toString();
+    if (key) mergedFieldsMap.set(key, f);
+  });
+  const fields = Array.from(mergedFieldsMap.values());
   const hasRealFarm = (fields && fields.length > 0) || (farm && (Number(farm.farmSize) > 0 || farm.points?.length > 0) && farm.farmName);
   const effectiveFarm = (fields && fields.length > 0) ? fields[0] : (hasRealFarm ? farm : null);
   const effectiveCrop = effectiveFarm ? currentCrop : null;
