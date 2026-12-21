@@ -52,7 +52,10 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [cooldown, setCooldown] = useState(0);
   const [successMessage, setSuccessMessage] = useState('');
+  const [devOtpHint, setDevOtpHint] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
   const [activeVoiceField, setActiveVoiceField] = useState(null);
   const [voiceNotice, setVoiceNotice] = useState(null);
   const [botOpen, setBotOpen] = useState(false);
@@ -127,9 +130,10 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
   };
 
   const handleSendOtp = async (e) => {
-    e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
     setError('');
     setSuccessMessage('');
+    setDevOtpHint('');
     const clean = normalizePhone(forgotPhone);
     if (!clean || clean.length !== 10) {
       setError(lang === 'hi' ? 'कृपया मान्य 10-अंकों का मोबाइल नंबर दर्ज करें।' : 'Please enter a valid 10-digit mobile number.');
@@ -143,13 +147,29 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
       if (res.data?.success) {
         setCooldown(res.data.cooldownSeconds || 60);
         setMode('forgot_otp');
-        setSuccessMessage(lang === 'hi' ? 'OTP आपके पंजीकृत मोबाइल पर भेज दिया गया है।' : 'OTP sent successfully to your registered number.');
+        if (res.data.debugOtp) {
+          setDevOtpHint(String(res.data.debugOtp));
+        }
+        setSuccessMessage(
+          res.data.deliveryChannel === 'email'
+            ? (lang === 'hi' ? 'OTP आपके पंजीकृत ईमेल पर भेजा गया है।' : 'OTP sent to your registered email address.')
+            : (lang === 'hi' ? 'OTP आपके पंजीकृत मोबाइल नंबर पर भेज दिया गया है।' : 'OTP sent successfully to your registered mobile number.')
+        );
       } else {
         setError(res.data?.message || 'Failed to send OTP.');
       }
     } catch (err) {
       setLoading(false);
-      setError(err.response?.data?.message || err.message || 'Error sending OTP. Please try again.');
+      const code = err.response?.data?.code;
+      if (code === 'SMS_GATEWAY_NOT_CONFIGURED') {
+        setError(
+          lang === 'hi'
+            ? 'SMS OTP भेजने के लिए सर्वर पर SMS Gateway (FAST2SMS_API_KEY / TWOFACTOR_API_KEY / Twilio) कॉन्फ़िगर होना ज़रूरी है।'
+            : 'SMS OTP gateway (FAST2SMS_API_KEY / TWOFACTOR_API_KEY / Twilio) is not configured on the server yet.'
+        );
+      } else {
+        setError(err.response?.data?.message || err.message || 'Error sending OTP. Please try again.');
+      }
     }
   };
 
@@ -171,6 +191,7 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
         setResetToken(res.data.resetToken);
         setMode('forgot_new_pass');
         setError('');
+        setDevOtpHint('');
       } else {
         setError(res.data?.message || 'Invalid OTP.');
       }
@@ -184,13 +205,15 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
     e.preventDefault();
     setError('');
     const clean = normalizePhone(forgotPhone);
+    const cleanNewPass = (newPassword || '').trim();
+    const cleanConfirmPass = (confirmPassword || '').trim();
 
-    if (!newPassword || newPassword.length < 6) {
+    if (!cleanNewPass || cleanNewPass.length < 6) {
       setError(lang === 'hi' ? 'नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।' : 'New password must be at least 6 characters long.');
       return;
     }
 
-    if (newPassword !== confirmPassword) {
+    if (cleanNewPass !== cleanConfirmPass) {
       setError(lang === 'hi' ? 'दोनों पासवर्ड मेल नहीं खाते।' : 'Passwords do not match.');
       return;
     }
@@ -200,10 +223,12 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
       const res = await api.post('/auth/forgot-password/reset-password', {
         phone: clean,
         resetToken,
-        newPassword,
+        newPassword: cleanNewPass,
       });
       setLoading(false);
       if (res.data?.success) {
+        setPhone(clean);
+        localStorage.setItem('krishi_remember_phone', clean);
         setMode('forgot_success');
         setError('');
       } else {
@@ -503,8 +528,17 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
                       value={forgotPhone}
                       onChange={(e) => setForgotPhone(e.target.value)}
                       placeholder={t('auth.mobilePlaceholder', 'Enter 10-digit mobile number')}
-                      className="block w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none transition"
+                      className="block w-full pl-10 pr-11 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none transition"
                     />
+                    <div className="absolute inset-y-0 right-1.5 flex items-center">
+                      <FieldMicButton
+                        fieldKey="phone"
+                        activeField={activeVoiceField}
+                        setActiveField={setActiveVoiceField}
+                        onValueParsed={(v) => setForgotPhone(v)}
+                        onStatusHint={showFieldHint}
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -550,6 +584,12 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
                 </div>
               </div>
 
+              {devOtpHint && (
+                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold text-center">
+                  Dev Test OTP: <span className="font-mono tracking-widest text-sm">{devOtpHint}</span>
+                </div>
+              )}
+
               <form onSubmit={handleVerifyOtp} className="space-y-4">
                 <div>
                   <label htmlFor="otp-input" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
@@ -567,8 +607,17 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
                       value={otp}
                       onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
                       placeholder="123456"
-                      className="block w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-lg font-bold tracking-widest text-center focus:bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none transition"
+                      className="block w-full pl-10 pr-11 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-lg font-bold tracking-widest text-center focus:bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none transition"
                     />
+                    <div className="absolute inset-y-0 right-1.5 flex items-center">
+                      <FieldMicButton
+                        fieldKey="otp"
+                        activeField={activeVoiceField}
+                        setActiveField={setActiveVoiceField}
+                        onValueParsed={(v) => setOtp(v)}
+                        onStatusHint={showFieldHint}
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -630,13 +679,30 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
                     </div>
                     <input
                       id="new-password"
-                      type="password"
+                      type={showNewPassword ? 'text' : 'password'}
                       required
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder={lang === 'hi' ? 'न्यूनतम 6 अक्षर' : 'At least 6 characters'}
-                      className="block w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none transition"
+                      className="block w-full pl-10 pr-20 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none transition"
                     />
+                    <div className="absolute inset-y-0 right-1.5 flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword((s) => !s)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                        title={showNewPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                      <FieldMicButton
+                        fieldKey="password"
+                        activeField={activeVoiceField}
+                        setActiveField={setActiveVoiceField}
+                        onValueParsed={(v) => setNewPassword(v)}
+                        onStatusHint={showFieldHint}
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -650,13 +716,31 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
                     </div>
                     <input
                       id="confirm-new-password"
-                      type="password"
+                      type={showConfirmNewPassword ? 'text' : 'password'}
                       required
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder={lang === 'hi' ? 'पासवर्ड पुनः दर्ज करें' : 'Re-enter your password'}
-                      className="block w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none transition"
+                      className="block w-full pl-10 pr-20 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none transition"
                     />
+                    <div className="absolute inset-y-0 right-1.5 flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmNewPassword((s) => !s)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                        title={showConfirmNewPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showConfirmNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                      <FieldMicButton
+                        fieldKey="confirmPassword"
+                        activeField={activeVoiceField}
+                        setActiveField={setActiveVoiceField}
+                        contextValues={{ password: newPassword }}
+                        onValueParsed={(v) => setConfirmPassword(v)}
+                        onStatusHint={showFieldHint}
+                      />
+                    </div>
                   </div>
                 </div>
 

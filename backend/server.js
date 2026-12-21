@@ -8,6 +8,7 @@ const { connectDB } = require('./config/db');
 const User = require('./models/User');
 const { seedDatabase } = require('./utils/seedData');
 const { testGeminiDiagnostic, getActiveModel, getApiKey } = require('./services/geminiService');
+const { hasSmsProvider } = require('./services/otpService');
 const { startMonitoringScheduler } = require('./services/monitoringScheduler');
 
 // Route imports
@@ -145,6 +146,7 @@ const healthHandler = (req, res) => {
       mongoConnected,
       databaseMode: mongoConnected ? 'mongodb' : 'persistent_disk_json',
       adminConfigured,
+      smsOtpConfigured: hasSmsProvider(),
       geminiConfigured: isGeminiConfigured,
       model: getActiveModel(),
       app: 'FASAL DRISHTI API',

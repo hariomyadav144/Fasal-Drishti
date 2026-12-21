@@ -22,6 +22,7 @@ import {
   parseSpokenEmail,
   parseSpokenPassword,
   detectVoiceCommand,
+  spokenWordsToDigits,
 } from '../utils/voiceFieldParser';
 
 /**
@@ -30,6 +31,19 @@ import {
 export function parseFieldInput(fieldKey, rawText, contextValues = {}) {
   const cleanRaw = String(rawText || '').trim();
   if (!cleanRaw) return { valid: false, value: '', errorHi: 'कुछ समझ नहीं आया, कृपया दोबारा बोलें।', errorEn: 'Could not hear clearly, please try again.' };
+
+  if (fieldKey === 'otp') {
+    const otpDigits = spokenWordsToDigits(cleanRaw).slice(0, 6);
+    if (otpDigits.length < 4) {
+      return {
+        valid: false,
+        value: otpDigits,
+        errorHi: 'कृपया 6-अंकों का OTP साफ बोलें।',
+        errorEn: 'Please speak the 6-digit OTP clearly.',
+      };
+    }
+    return { valid: true, value: otpDigits };
+  }
 
   if (fieldKey === 'name') {
     const value = parseSpokenName(cleanRaw);

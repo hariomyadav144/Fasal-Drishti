@@ -171,12 +171,13 @@ api.interceptors.request.use((config) => {
   }
   config.url = url;
 
-  // Adaptive timeout: Give generous 45s to generative AI and image scanning, 25s to standard endpoints
+  // Adaptive timeout: 60s for auth cold starts, 45s for generative AI, 25s standard
   const isAiRoute = url.includes('/ai/') || 
                     url.includes('/ai-advice') || 
                     url.includes('/recommendations/ask') ||
                     url.includes('/analysis/scan');
-  config.timeout = isAiRoute ? 45000 : 25000;
+  const isAuthTimeoutRoute = url.includes('/auth/');
+  config.timeout = isAuthTimeoutRoute ? 60000 : (isAiRoute ? 45000 : 25000);
 
   const token = localStorage.getItem('krishi_token') || safeParseStorage('fasal_user_session')?.token;
   if (token) {
@@ -1450,8 +1451,11 @@ api.interceptors.response.use(
       }
     }
 
-    // Safe bounded retry for transient 502/503/504 server sleep or network glitched requests
-    if ((isNetworkOrTimeout || status === 502 || status === 503) && originalRequest && (!originalRequest._retryCount || originalRequest._retryCount < 2)) {
+    // Safe bounded retry ONLY for non-mutating/safe transient 502/503 or GET network glitches
+    // Never replay mutating POST /auth/register or /auth/forgot-password after a timeout
+    const isMutatingAuth = isStrictAuthOrAdmin && (originalRequest?.method || 'get').toLowerCase() !== 'get';
+    const allowTransientRetry = !isMutatingAuth || status === 502 || status === 503;
+    if (allowTransientRetry && (isNetworkOrTimeout || status === 502 || status === 503) && originalRequest && (!originalRequest._retryCount || originalRequest._retryCount < 2)) {
       originalRequest._retryCount = (originalRequest._retryCount || 0) + 1;
       const backoffDelay = originalRequest._retryCount * 800;
       console.log(`[SelfHealing:API] Retrying transient request (${originalRequest._retryCount}/2) in ${backoffDelay}ms: ${url}`);

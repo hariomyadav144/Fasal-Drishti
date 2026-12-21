@@ -471,14 +471,21 @@ export const AuthProvider = ({ children }) => {
    */
   const logout = async () => {
     console.log('[AuthContext] Explicit logout requested by user');
+    const currentToken = localStorage.getItem('krishi_token') || token;
     const refreshToken = localStorage.getItem('fasal_refresh_token') || safeParse('fasal_user_session')?.refreshToken;
     try {
-      if (refreshToken) {
+      if (refreshToken || currentToken) {
         const activeBase = normalizeBackendApiUrl(api.defaults.baseURL || DEFAULT_PRODUCTION_API_URL);
         await axios.post(
           `${activeBase}/auth/logout`,
           { refreshToken },
-          { headers: { 'Content-Type': 'application/json' }, timeout: 6000 }
+          {
+            headers: {
+              'Content-Type': 'application/json',
+              ...(currentToken ? { Authorization: `Bearer ${currentToken}` } : {}),
+            },
+            timeout: 6000,
+          }
         );
       }
     } catch (e) {

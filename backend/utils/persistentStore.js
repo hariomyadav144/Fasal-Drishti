@@ -181,6 +181,7 @@ let dbState = {
   alerts: [],
   cropScans: [],
   refreshTokens: [],
+  passwordResetOtps: {},
   loginActivities: [],
   adminAuditLogs: [],
 };
@@ -249,6 +250,7 @@ function loadDatabase() {
           alerts: parsed.alerts || [],
           cropScans: parsed.cropScans || [],
           refreshTokens: parsed.refreshTokens || [],
+          passwordResetOtps: parsed.passwordResetOtps || {},
           loginActivities: parsed.loginActivities || [],
           adminAuditLogs: parsed.adminAuditLogs || [],
         };
@@ -633,20 +635,49 @@ const persistentStore = {
   },
 
   updateUserPassword(phoneOrId, newHashedPassword) {
-    const cleanPhone = String(phoneOrId).replace(/\D/g, '').slice(-10);
+    const parsedTarget = parsePhone(phoneOrId);
+    const targetClean = parsedTarget.isValid ? parsedTarget.cleanPhone : String(phoneOrId).replace(/\D/g, '').slice(-10);
     const user = dbState.users.find(u => {
       if (!u) return false;
-      if (cleanPhone && cleanPhone.length === 10) {
-        const uClean = String(u.phone).replace(/\D/g, '').slice(-10);
-        if (uClean === cleanPhone) return true;
+      if (targetClean && targetClean.length === 10) {
+        const uParsed = parsePhone(u.cleanPhone || u.phone);
+        if (uParsed.cleanPhone === targetClean) return true;
       }
       return String(u._id) === String(phoneOrId) || String(u.id) === String(phoneOrId);
     });
     if (!user) return null;
     user.password = newHashedPassword;
+    if (targetClean && targetClean.length === 10) {
+      user.cleanPhone = targetClean;
+      user.e164Phone = `+91${targetClean}`;
+    }
     user.updatedAt = new Date().toISOString();
     persistDatabase();
     return { ...user };
+  },
+
+  // Persistent Password Reset OTP storage
+  saveOtpRecord(cleanPhone, record) {
+    if (!cleanPhone || !record) return;
+    if (!dbState.passwordResetOtps || typeof dbState.passwordResetOtps !== 'object') {
+      dbState.passwordResetOtps = {};
+    }
+    dbState.passwordResetOtps[cleanPhone] = { ...record };
+    persistDatabase();
+  },
+
+  getOtpRecord(cleanPhone) {
+    if (!cleanPhone || !dbState.passwordResetOtps) return null;
+    const rec = dbState.passwordResetOtps[cleanPhone];
+    return rec ? { ...rec } : null;
+  },
+
+  deleteOtpRecord(cleanPhone) {
+    if (!cleanPhone || !dbState.passwordResetOtps) return;
+    if (dbState.passwordResetOtps[cleanPhone]) {
+      delete dbState.passwordResetOtps[cleanPhone];
+      persistDatabase();
+    }
   },
 
   updateUserLastLogin(id) {

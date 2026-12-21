@@ -268,99 +268,108 @@ const register = async (req, res) => {
     const effectiveCrop = mainCrop || req.body?.crop || '';
 
     let mongoUser = null;
-
-    // 2. Persist in MongoDB when connected (strict error handling, never silently swallow duplicate/write failures)
-    if (isDbConnected()) {
-      try {
-        mongoUser = await User.create({
-          name: String(name).trim(),
-          phone: cleanPhone,
-          cleanPhone,
-          e164Phone,
-          email: normalizedEmail,
-          password: hashedPassword,
-          role: assignedRole,
-          languagePreference: languagePreference === 'en' ? 'en' : 'hi',
-          isOnboarded: !!(state && effectiveCrop),
-          accountStatus: 'active',
-          isDemo: false,
-        });
-
-        const locationString = (village && district)
-          ? `${village}, ${district}, ${state || ''}`.replace(/, $/, '')
-          : (state || '');
-
-        await FarmerProfile.create({
-          userId: mongoUser._id,
-          state: state || '',
-          district: district || '',
-          village: village || '',
-          location: locationString,
-        });
-
-        if (farmSize && Number(farmSize) > 0 && effectiveCrop) {
-          const farm = await Farm.create({
-            farmerId: mongoUser._id,
-            farmName: req.body?.farmName ? String(req.body.farmName).trim() : `${String(name).trim()}'s Farm`,
-            farmSize: Number(farmSize) || 0,
-            landUnit: 'Acres',
-            soilType: soilType || '',
-            irrigationMethod: irrigationMethod || '',
+    try {
+      // 2. Persist in MongoDB when connected (strict error handling, never silently swallow duplicate/write failures)
+      if (isDbConnected()) {
+        try {
+          mongoUser = await User.create({
+            name: String(name).trim(),
+            phone: cleanPhone,
+            cleanPhone,
+            e164Phone,
+            email: normalizedEmail,
+            password: hashedPassword,
+            role: assignedRole,
+            languagePreference: languagePreference === 'en' ? 'en' : 'hi',
+            isOnboarded: !!(state && effectiveCrop),
+            accountStatus: 'active',
+            isDemo: false,
           });
 
-          await Crop.create({
-            farmId: farm._id,
-            farmerId: mongoUser._id,
-            cropName: effectiveCrop,
-            variety: 'High Yield Standard',
-            cropStage: 'Vegetative Stage',
-            healthStatus: 'Good',
-            areaAllocated: Number(farmSize) || 0,
-            isCurrent: true,
+          const locationString = (village && district)
+            ? `${village}, ${district}, ${state || ''}`.replace(/, $/, '')
+            : (state || '');
+
+          await FarmerProfile.create({
+            userId: mongoUser._id,
+            state: state || '',
+            district: district || '',
+            village: village || '',
+            location: locationString,
           });
+
+          if (farmSize && Number(farmSize) > 0 && effectiveCrop) {
+            const farm = await Farm.create({
+              farmerId: mongoUser._id,
+              farmName: req.body?.farmName ? String(req.body.farmName).trim() : `${String(name).trim()}'s Farm`,
+              farmSize: Number(farmSize) || 0,
+              landUnit: 'Acres',
+              soilType: soilType || '',
+              irrigationMethod: irrigationMethod || '',
+            });
+
+            await Crop.create({
+              farmId: farm._id,
+              farmerId: mongoUser._id,
+              cropName: effectiveCrop,
+              variety: 'High Yield Standard',
+              cropStage: 'Vegetative Stage',
+              healthStatus: 'Good',
+              areaAllocated: Number(farmSize) || 0,
+              isCurrent: true,
+            });
+          }
+
+          await Alert.create({
+            userId: mongoUser._id,
+            title: 'Welcome to Fasal Drishti! 🌱',
+            titleHi: 'फ़सल दृष्टि में आपका स्वागत है! 🌱',
+            message: 'Your smart farming companion is active. Scan your crop or ask AI advice anytime.',
+            messageHi: 'आपका स्मार्ट कृषि साथी सक्रिय है। अपनी फसल की जांच करें या AI सलाह लें।',
+            priority: 'low',
+            category: 'system',
+          });
+        } catch (mongoErr) {
+          if (mongoUser?._id) {
+            await User.deleteOne({ _id: mongoUser._id }).catch(() => {});
+          }
+          if (mongoErr.code === 11000) {
+            return res.status(409).json({
+              success: false,
+              code: 'PHONE_EXISTS',
+              message: 'This mobile number is already registered. Please login instead.',
+            });
+          }
+          throw mongoErr;
         }
-
-        await Alert.create({
-          userId: mongoUser._id,
-          title: 'Welcome to Fasal Drishti! 🌱',
-          titleHi: 'फ़सल दृष्टि में आपका स्वागत है! 🌱',
-          message: 'Your smart farming companion is active. Scan your crop or ask AI advice anytime.',
-          messageHi: 'आपका स्मार्ट कृषि साथी सक्रिय है। अपनी फसल की जांच करें या AI सलाह लें।',
-          priority: 'low',
-          category: 'system',
-        });
-      } catch (mongoErr) {
-        if (mongoErr.code === 11000) {
-          return res.status(409).json({
-            success: false,
-            code: 'PHONE_EXISTS',
-            message: 'This mobile number is already registered. Please login instead.',
-          });
-        }
-        throw mongoErr;
       }
+
+      // 3. Persist in persistent disk store using the exact same user ID if Mongo created one
+      const storeUser = persistentStore.registerUser({
+        _id: mongoUser?._id?.toString(),
+        id: mongoUser?._id?.toString(),
+        name: String(name).trim(),
+        phone: cleanPhone,
+        email: normalizedEmail,
+        password: hashedPassword,
+        role: assignedRole,
+        languagePreference: languagePreference === 'en' ? 'en' : 'hi',
+        state: state || '',
+        district: district || '',
+        village: village || '',
+        farmSize: farmSize ? Number(farmSize) : 0,
+        mainCrop: effectiveCrop,
+        soilType: soilType || '',
+        irrigationMethod: irrigationMethod || '',
+      });
+
+      var user = mongoUser || storeUser;
+    } catch (persistErr) {
+      if (mongoUser?._id) {
+        await User.deleteOne({ _id: mongoUser._id }).catch(() => {});
+      }
+      throw persistErr;
     }
-
-    // 3. Persist in persistent disk store using the exact same user ID if Mongo created one
-    const storeUser = persistentStore.registerUser({
-      _id: mongoUser?._id?.toString(),
-      id: mongoUser?._id?.toString(),
-      name: String(name).trim(),
-      phone: cleanPhone,
-      email: normalizedEmail,
-      password: hashedPassword,
-      role: assignedRole,
-      languagePreference: languagePreference === 'en' ? 'en' : 'hi',
-      state: state || '',
-      district: district || '',
-      village: village || '',
-      farmSize: farmSize ? Number(farmSize) : 0,
-      mainCrop: effectiveCrop,
-      soilType: soilType || '',
-      irrigationMethod: irrigationMethod || '',
-    });
-
-    const user = mongoUser || storeUser;
 
     // 4. Verify account exists in active database before returning success
     const { user: verifiedUser } = await findUserByPhoneAcrossStores(cleanPhone);
@@ -926,10 +935,11 @@ const forgotPasswordSendOtp = async (req, res) => {
       });
     }
 
-    const otpResult = await otpService.sendOtp(cleanPhone);
+    const otpResult = await otpService.sendOtp(cleanPhone, { email: user.email || '' });
     return res.json({
       success: true,
-      message: 'OTP sent successfully to registered mobile number.',
+      message: otpResult.message || 'OTP sent successfully to registered mobile number.',
+      deliveryChannel: otpResult.deliveryChannel,
       cooldownSeconds: otpResult.cooldownSeconds,
       debugOtp: otpResult.debugOtp,
     });
@@ -942,10 +952,11 @@ const forgotPasswordSendOtp = async (req, res) => {
         remainingSeconds: err.remainingSeconds,
       });
     }
+    const statusCode = err.statusCode || 500;
     console.error('sendOtp error:', err.message);
-    return res.status(500).json({
+    return res.status(statusCode).json({
       success: false,
-      code: 'SERVER_ERROR',
+      code: err.code || 'SERVER_ERROR',
       message: err.message || 'Failed to send OTP. Please try again.',
     });
   }
@@ -1000,7 +1011,7 @@ const forgotPasswordReset = async (req, res) => {
       });
     }
 
-    if (newPassword.length < 6) {
+    if (String(newPassword).trim().length < 6) {
       return res.status(400).json({
         success: false,
         code: 'WEAK_PASSWORD',
@@ -1008,8 +1019,9 @@ const forgotPasswordReset = async (req, res) => {
       });
     }
 
+    const cleanPassword = String(newPassword).trim();
     const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(newPassword, salt);
+    const hashedPassword = await bcrypt.hash(cleanPassword, salt);
 
     // 1. Update in persistent store using normalized formats
     const updatedStoreUser = persistentStore.updateUserPassword(cleanPhone, hashedPassword) || persistentStore.updateUserPassword(e164Phone, hashedPassword);
@@ -1021,7 +1033,7 @@ const forgotPasswordReset = async (req, res) => {
         const variants = getPhoneLookupVariants(cleanPhone);
         updatedMongoUser = await User.findOneAndUpdate(
           { $or: [{ cleanPhone }, { phone: { $in: variants } }, { e164Phone }] },
-          { password: hashedPassword, cleanPhone, e164Phone, updatedAt: new Date() },
+          { password: hashedPassword, cleanPhone, e164Phone, refreshTokens: [], updatedAt: new Date() },
           { new: true }
         );
       } catch (mongoErr) {
@@ -1031,6 +1043,11 @@ const forgotPasswordReset = async (req, res) => {
 
     if (!updatedStoreUser && !updatedMongoUser) {
       return res.status(404).json({ success: false, code: 'ACCOUNT_NOT_FOUND', message: 'Account not found.' });
+    }
+
+    const resolvedId = (updatedMongoUser?._id || updatedStoreUser?._id || updatedStoreUser?.id || '').toString();
+    if (resolvedId) {
+      persistentStore.revokeAllUserRefreshTokens(resolvedId);
     }
 
     // Clear OTP state
