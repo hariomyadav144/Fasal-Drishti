@@ -4,11 +4,11 @@ require('dotenv').config({ path: path.join(__dirname, '.env') });
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
-const { connectDB } = require('./config/db');
+const { connectDB, disconnectDB, getDatabaseStatus } = require('./config/db');
 const User = require('./models/User');
 const { seedDatabase } = require('./utils/seedData');
 const { testGeminiDiagnostic, getActiveModel, getApiKey } = require('./services/geminiService');
-const { hasSmsProvider } = require('./services/otpService');
+const { hasSmsProvider, getConfiguredSmsProvider } = require('./services/otpService');
 const { startMonitoringScheduler } = require('./services/monitoringScheduler');
 
 // Route imports
@@ -136,24 +136,28 @@ app.use('/app', appVersionRoutes);
 
 // Health check endpoints (supports both /health and /api/health)
 const healthHandler = (req, res) => {
-  const mongoose = require('mongoose');
-    const mongoConnected = Boolean(mongoose.connection && mongoose.connection.readyState === 1);
-    const isGeminiConfigured = Boolean(getApiKey());
-    const adminConfigured = Boolean(process.env.ADMIN_PHONE && process.env.ADMIN_PASSWORD);
-    res.status(200).json({
-      status: 'ok',
-      success: true,
-      mongoConnected,
-      databaseMode: mongoConnected ? 'mongodb' : 'persistent_disk_json',
-      adminConfigured,
-      smsOtpConfigured: hasSmsProvider(),
-      geminiConfigured: isGeminiConfigured,
-      model: getActiveModel(),
-      app: 'FASAL DRISHTI API',
-      tagline: 'From Space to Soil',
-      environment: process.env.NODE_ENV || 'production',
-      timestamp: new Date().toISOString(),
-    });
+  const dbStatus = getDatabaseStatus();
+  const mongoConnected = dbStatus.connected;
+  const isGeminiConfigured = Boolean(getApiKey());
+  const adminConfigured = Boolean(process.env.ADMIN_PHONE && process.env.ADMIN_PASSWORD);
+  res.status(200).json({
+    status: 'ok',
+    success: true,
+    mongoConnected,
+    databaseReady: mongoConnected,
+    databaseState: dbStatus.stateLabel,
+    databaseMode: mongoConnected ? 'mongodb' : 'persistent_disk_json',
+    uptimeSeconds: Math.floor(process.uptime()),
+    adminConfigured,
+    smsOtpConfigured: hasSmsProvider(),
+    smsProvider: getConfiguredSmsProvider() || 'none',
+    geminiConfigured: isGeminiConfigured,
+    model: getActiveModel(),
+    app: 'FASAL DRISHTI API',
+    tagline: 'From Space to Soil',
+    environment: process.env.NODE_ENV || 'production',
+    timestamp: new Date().toISOString(),
+  });
 };
 
 app.get('/health', healthHandler);
@@ -264,6 +268,23 @@ async function startServer() {
 
   // Start Autonomous Self-Monitoring Background Scheduler
   startMonitoringScheduler();
+
+  // Graceful Shutdown Handlers
+  const gracefulShutdown = async (signal) => {
+    console.log(`[Shutdown] Received ${signal}. Closing HTTP server and MongoDB connection...`);
+    server.close(async () => {
+      try {
+        await disconnectDB();
+      } catch (err) {
+        console.error('[Shutdown] Error closing MongoDB:', err.message);
+      }
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 8000).unref();
+  };
+
+  process.once('SIGINT', () => gracefulShutdown('SIGINT'));
+  process.once('SIGTERM', () => gracefulShutdown('SIGTERM'));
 
   return server;
 }

@@ -988,7 +988,7 @@ const forgotPasswordVerifyOtp = async (req, res) => {
     }
 
     const cleanPhone = to10DigitPhone(phone);
-    const result = otpService.verifyOtp(cleanPhone, otp);
+    const result = await otpService.verifyOtpAsync(cleanPhone, otp);
 
     if (!result.success) {
       const status = result.code === 'MAX_ATTEMPTS_EXCEEDED' ? 429 : 400;
@@ -1018,7 +1018,7 @@ const forgotPasswordReset = async (req, res) => {
 
     const cleanPhone = to10DigitPhone(phone);
     const e164Phone = normalizeToE164(phone);
-    const isTokenValid = otpService.verifyResetToken(cleanPhone, resetToken);
+    const isTokenValid = await otpService.verifyResetTokenAsync(cleanPhone, resetToken);
     if (!isTokenValid) {
       return res.status(401).json({
         success: false,
@@ -1067,7 +1067,7 @@ const forgotPasswordReset = async (req, res) => {
     }
 
     // Clear OTP state
-    otpService.clearOtp(cleanPhone);
+    await otpService.clearOtpAsync(cleanPhone);
     await logLoginEvent(req, {
       userId: (updatedMongoUser?._id || updatedStoreUser?._id || '').toString() || null,
       phone: cleanPhone,

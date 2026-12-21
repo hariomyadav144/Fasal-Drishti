@@ -39,7 +39,7 @@ const registerLimiter = createRateLimiter({
 
 const loginLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  maxRequests: 25,
+  maxRequests: 10,
   keyPrefix: 'login',
   includePhone: true,
   message: 'Too many login attempts for this mobile number.',
@@ -48,7 +48,7 @@ const loginLimiter = createRateLimiter({
 
 const adminLoginLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  maxRequests: 10,
+  maxRequests: 8,
   keyPrefix: 'admin-login',
   includePhone: true,
   message: 'Too many administrator login attempts.',
@@ -57,7 +57,7 @@ const adminLoginLimiter = createRateLimiter({
 
 const otpLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  maxRequests: 15,
+  maxRequests: 10,
   keyPrefix: 'otp',
   includePhone: true,
   message: 'Too many OTP requests.',
