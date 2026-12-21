@@ -1454,7 +1454,8 @@ api.interceptors.response.use(
     // Safe bounded retry ONLY for non-mutating/safe transient 502/503 or GET network glitches
     // Never replay mutating POST /auth/register or /auth/forgot-password after a timeout
     const isMutatingAuth = isStrictAuthOrAdmin && (originalRequest?.method || 'get').toLowerCase() !== 'get';
-    const allowTransientRetry = !isMutatingAuth || status === 502 || status === 503;
+    const hasStructuredAppError = Boolean(error.response?.data?.code);
+    const allowTransientRetry = (!isMutatingAuth || status === 502 || status === 503) && !hasStructuredAppError;
     if (allowTransientRetry && (isNetworkOrTimeout || status === 502 || status === 503) && originalRequest && (!originalRequest._retryCount || originalRequest._retryCount < 2)) {
       originalRequest._retryCount = (originalRequest._retryCount || 0) + 1;
       const backoffDelay = originalRequest._retryCount * 800;
