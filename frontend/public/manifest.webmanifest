@@ -1,0 +1,25 @@
+{
+  "name": "Fasal Drishti | फ़सल दृष्टि",
+  "short_name": "Fasal Drishti",
+  "description": "AI-Powered Smart Farming Platform — Satellite NDVI monitoring, GPS farm mapping, instant leaf disease detection, mandi prices, and Gemini AI agri advisory.",
+  "start_url": "/Fasal-Drishti/#/home",
+  "scope": "/Fasal-Drishti/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0d2818",
+  "background_color": "#091a10",
+  "lang": "en-IN",
+  "icons": [
+    {
+      "src": "./logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./favicon.ico",
+      "sizes": "48x48",
+      "type": "image/x-icon"
+    }
+  ]
+}
