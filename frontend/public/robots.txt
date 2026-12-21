@@ -1,22 +1,22 @@
 # Robots.txt for Fasal Drishti — AI-Powered Smart Farming Platform
-# Production Website: https://hariomyadav144.github.io/krishi-drishti/
+# Production Website: https://hariomyadav144.github.io/Fasal-Drishti/
 
 User-agent: *
 Allow: /
-Allow: /krishi-drishti/
-Allow: /krishi-drishti/sitemap.xml
-Allow: /krishi-drishti/privacy-policy.html
-Allow: /krishi-drishti/logo.png
+Allow: /Fasal-Drishti/
+Allow: /Fasal-Drishti/sitemap.xml
+Allow: /Fasal-Drishti/privacy-policy.html
+Allow: /Fasal-Drishti/logo.png
 
 # Protect private farmer records, internal dashboards, and API endpoints
-Disallow: /krishi-drishti/api/
+Disallow: /Fasal-Drishti/api/
 Disallow: /api/
-Disallow: /krishi-drishti/#/profile
-Disallow: /krishi-drishti/#/admin
+Disallow: /Fasal-Drishti/#/profile
+Disallow: /Fasal-Drishti/#/admin
 
 # Googlebot specific rules
 User-agent: Googlebot
 Allow: /
-Allow: /krishi-drishti/
+Allow: /Fasal-Drishti/
 
-Sitemap: https://hariomyadav144.github.io/krishi-drishti/sitemap.xml
+Sitemap: https://hariomyadav144.github.io/Fasal-Drishti/sitemap.xml

@@ -20,14 +20,14 @@
     <meta name="google-site-verification" content="e7539b07bd241664" />
 
     <!-- Canonical URL -->
-    <link rel="canonical" href="https://hariomyadav144.github.io/krishi-drishti/" />
+    <link rel="canonical" href="https://hariomyadav144.github.io/Fasal-Drishti/" />
 
     <!-- Open Graph / Facebook / WhatsApp -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://hariomyadav144.github.io/krishi-drishti/" />
+    <meta property="og:url" content="https://hariomyadav144.github.io/Fasal-Drishti/" />
     <meta property="og:title" content="Fasal Drishti | AI-Powered Smart Farming Platform – फ़सल दृष्टि" />
     <meta property="og:description" content="From Space to Soil: Precision satellite crop health monitoring, GPS farm mapping, instant disease scanning, and 24/7 AI advisory for Indian farmers." />
-    <meta property="og:image" content="https://hariomyadav144.github.io/krishi-drishti/logo.png" />
+    <meta property="og:image" content="https://hariomyadav144.github.io/Fasal-Drishti/logo.png" />
     <meta property="og:image:alt" content="Fasal Drishti AI-Powered Smart Agriculture Logo" />
     <meta property="og:site_name" content="Fasal Drishti" />
     <meta property="og:locale" content="en_IN" />
@@ -35,10 +35,10 @@
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:url" content="https://hariomyadav144.github.io/krishi-drishti/" />
+    <meta name="twitter:url" content="https://hariomyadav144.github.io/Fasal-Drishti/" />
     <meta name="twitter:title" content="Fasal Drishti | AI-Powered Smart Farming Platform – फ़सल दृष्टि" />
     <meta name="twitter:description" content="AI-powered smart farming companion: Satellite monitoring, GPS farm mapping, crop diagnosis, and mandi prices." />
-    <meta name="twitter:image" content="https://hariomyadav144.github.io/krishi-drishti/logo.png" />
+    <meta name="twitter:image" content="https://hariomyadav144.github.io/Fasal-Drishti/logo.png" />
 
     <!-- Performance & Font Preconnections -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -52,10 +52,10 @@
       "@graph": [
         {
           "@type": "WebApplication",
-          "@id": "https://hariomyadav144.github.io/krishi-drishti/#webapp",
+          "@id": "https://hariomyadav144.github.io/Fasal-Drishti/#webapp",
           "name": "Fasal Drishti",
           "alternateName": "फ़सल दृष्टि",
-          "url": "https://hariomyadav144.github.io/krishi-drishti/",
+          "url": "https://hariomyadav144.github.io/Fasal-Drishti/",
           "applicationCategory": "AgriculturalApplication",
           "operatingSystem": "All modern browsers, Android, iOS, Windows, Mac",
           "description": "AI-Powered Smart Farming Platform with precision satellite vegetation analysis (NDVI), GPS farm boundary mapping, leaf disease scanner, Gemini AI agronomic advice, and real-time mandi prices.",
@@ -68,10 +68,10 @@
         },
         {
           "@type": "Organization",
-          "@id": "https://hariomyadav144.github.io/krishi-drishti/#organization",
+          "@id": "https://hariomyadav144.github.io/Fasal-Drishti/#organization",
           "name": "Fasal Drishti",
-          "url": "https://hariomyadav144.github.io/krishi-drishti/",
-          "logo": "https://hariomyadav144.github.io/krishi-drishti/logo.png",
+          "url": "https://hariomyadav144.github.io/Fasal-Drishti/",
+          "logo": "https://hariomyadav144.github.io/Fasal-Drishti/logo.png",
           "contactPoint": {
             "@type": "ContactPoint",
             "contactType": "technical support",
@@ -80,7 +80,7 @@
         },
         {
           "@type": "FAQPage",
-          "@id": "https://hariomyadav144.github.io/krishi-drishti/#faq",
+          "@id": "https://hariomyadav144.github.io/Fasal-Drishti/#faq",
           "mainEntity": [
             {
               "@type": "Question",
@@ -95,7 +95,7 @@
               "name": "How can Indian farmers access Fasal Drishti?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Farmers can open the permanent web link https://hariomyadav144.github.io/krishi-drishti/ in Google Chrome on any smartphone or computer without downloading heavy apps. 1-click instant demo personas are available."
+                "text": "Farmers can open the permanent web link https://hariomyadav144.github.io/Fasal-Drishti/ in Google Chrome on any smartphone or computer without downloading heavy apps. 1-click instant demo personas are available."
               }
             },
             {
@@ -197,11 +197,12 @@
         // GitHub Pages SPA route redirect
         (function() {
           var path = window.location.pathname;
-          var repo = '/krishi-drishti';
-          if (path.indexOf(repo) === 0) {
+          var repo = '/Fasal-Drishti';
+          if (path.toLowerCase().indexOf(repo.toLowerCase()) === 0) {
+            var actualBase = path.substring(0, repo.length);
             var sub = path.substring(repo.length).replace(/^\/+/, '');
             if (sub && sub !== 'index.html' && !sub.startsWith('assets/')) {
-              window.location.replace(repo + '/#/' + sub + window.location.search);
+              window.location.replace(actualBase + '/#/' + sub + window.location.search);
             }
           }
         })();

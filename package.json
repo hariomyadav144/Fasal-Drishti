@@ -1,5 +1,5 @@
 {
-  "name": "krishi-drishti",
+  "name": "fasal-drishti",
   "version": "1.0.0",
   "description": "Fasal Drishti - AI for Smarter Farming (Full Stack Production)",
   "main": "backend/server.js",
