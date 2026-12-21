@@ -1,4 +1,4 @@
-import{r as hM,c as Kl,g as Ne,a as ne,R as I}from"./vendor-icons-DKatwND0.js";var $d={exports:{}},Ft={},Nd={exports:{}},Rd={};/**
+import{r as hM,c as Kl,g as Ne,a as ne,R as I}from"./vendor-icons-zdrB8Qk_.js";var $d={exports:{}},Ft={},Nd={exports:{}},Rd={};/**
  * @license React
  * scheduler.production.min.js
  *
