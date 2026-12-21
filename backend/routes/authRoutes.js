@@ -58,9 +58,18 @@ const adminLoginLimiter = createRateLimiter({
 const otpLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   maxRequests: 10,
-  keyPrefix: 'otp',
+  keyPrefix: 'otp-send',
   includePhone: true,
   message: 'Too many OTP requests.',
+  onLimit: onRateLimited('otp'),
+});
+
+const otpVerifyLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 15,
+  keyPrefix: 'otp-verify',
+  includePhone: true,
+  message: 'Too many OTP verification attempts.',
   onLimit: onRateLimited('otp'),
 });
 
@@ -74,7 +83,7 @@ router.get('/me', protect, getMe);
 
 // Forgot Password with OTP Lifecycle
 router.post('/forgot-password/send-otp', otpLimiter, forgotPasswordSendOtp);
-router.post('/forgot-password/verify-otp', otpLimiter, forgotPasswordVerifyOtp);
-router.post('/forgot-password/reset-password', otpLimiter, forgotPasswordReset);
+router.post('/forgot-password/verify-otp', otpVerifyLimiter, forgotPasswordVerifyOtp);
+router.post('/forgot-password/reset-password', otpVerifyLimiter, forgotPasswordReset);
 
 module.exports = router;

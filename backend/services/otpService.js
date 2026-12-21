@@ -382,6 +382,10 @@ function evaluateOtpVerification(cleanPhone, enteredOtp, record, saveFn, removeF
     return { success: false, code: 'NO_OTP_REQUESTED', message: 'No OTP requested for this number. Please request a new OTP.' };
   }
 
+  if (record.verified) {
+    return { success: false, code: 'OTP_ALREADY_USED', message: 'This OTP has already been used. Please request a new OTP.' };
+  }
+
   const now = Date.now();
   if (record.expiresAt < now) {
     removeFn(cleanPhone);
@@ -407,6 +411,7 @@ function evaluateOtpVerification(cleanPhone, enteredOtp, record, saveFn, removeF
 
   const resetToken = generateSecureToken();
   record.verified = true;
+  record.otpHash = ''; // Consume OTP immediately after single successful verification
   record.resetToken = resetToken;
   record.resetTokenExpiresAt = now + RESET_TOKEN_EXPIRY_MS;
   saveFn(cleanPhone, record);
