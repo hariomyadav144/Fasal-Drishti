@@ -77,6 +77,11 @@ const sensorDataPointSchema = new mongoose.Schema({
 }, { _id: false });
 
 const fieldSchema = new mongoose.Schema({
+  id: {
+    type: String,
+    index: true,
+    sparse: true,
+  },
   farmerId: {
     type: mongoose.Schema.Types.Mixed,
     ref: 'User',

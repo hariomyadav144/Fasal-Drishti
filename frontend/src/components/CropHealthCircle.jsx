@@ -312,7 +312,7 @@ export default function CropHealthCircle({
             >
               {cleanFieldsSummary.map((f) => (
                 <option key={f.fieldId} value={f.fieldId}>
-                  {f.fieldName} ({f.fieldCondition === 'empty_field' ? 'खाली' : (typeof f.healthScore === 'number' ? `${f.healthScore}%` : (lang === 'hi' ? 'डेटा कम' : 'N/A'))})
+                  {f.fieldName}{f.crop ? ` · ${f.crop}` : ''} ({f.fieldCondition === 'empty_field' ? (lang === 'hi' ? 'खाली' : 'Empty') : (typeof f.healthScore === 'number' ? `${f.healthScore}%` : (lang === 'hi' ? 'कम डेटा' : 'Low Data'))})
                 </option>
               ))}
             </select>

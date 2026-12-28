@@ -516,8 +516,10 @@ export async function saveFarm(farmPayload, createNew = false, userId) {
     currentCycle: farmPayload.currentCycle || existingRecord?.currentCycle || {
       fieldCondition: farmPayload.fieldCondition || 'active_crop',
       activeCrop: farmPayload.crop || '',
-      sowingDate: farmPayload.sowingDate || new Date().toISOString()
+      sowingDate: farmPayload.sowingDate || null
     },
+    sowingDate: farmPayload.sowingDate !== undefined ? farmPayload.sowingDate : (existingRecord?.sowingDate || null),
+    irrigationMethod: farmPayload.irrigationMethod !== undefined ? farmPayload.irrigationMethod : (existingRecord?.irrigationMethod || ''),
     lastObservationDate: farmPayload.lastObservationDate || existingRecord?.lastObservationDate || null,
     harvestConfirmedDate: farmPayload.harvestConfirmedDate || existingRecord?.harvestConfirmedDate || null,
     harvestSuspectedDate: farmPayload.harvestSuspectedDate || existingRecord?.harvestSuspectedDate || null,
@@ -567,11 +569,34 @@ export async function saveFarm(farmPayload, createNew = false, userId) {
     console.warn('[FieldService] LocalStorage error:', err);
   }
 
-  // Asynchronously persist to backend database
+  // Persist to backend database and align local farm ID with MongoDB _id when created
   try {
     const res = await api.post('/farmer/fields', farmToSave);
     if (res.data?.success && res.data.data) {
+      const serverField = res.data.data;
+      const serverId = String(serverField._id || serverField.id || id);
       farmToSave.isSynced = true;
+      if (serverId !== id) {
+        const previousId = id;
+        farmToSave.id = serverId;
+        farmToSave._id = serverId;
+        farmToSave.clientId = previousId;
+        const syncedList = (updatedList || []).map(f => (f.id === previousId ? farmToSave : f));
+        try {
+          localStorage.setItem(userKey, JSON.stringify(syncedList));
+          FeatureRecoveryStrategy.storage.createShadowBackup(userKey, syncedList);
+          activateFarm(serverId, uid);
+          const rawFasal2 = localStorage.getItem('fasal_user_session');
+          if (rawFasal2) {
+            const sess2 = JSON.parse(rawFasal2);
+            sess2.farm = farmToSave;
+            localStorage.setItem('fasal_user_session', JSON.stringify(sess2));
+          }
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('fasal_farm_updated', { detail: farmToSave }));
+          }
+        } catch (_) {}
+      }
     }
   } catch (syncErr) {
     console.warn('[FieldService] Backend sync note (queued locally):', syncErr.message);

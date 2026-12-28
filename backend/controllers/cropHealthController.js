@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const CropHealthRecord = require('../models/CropHealthRecord');
 const Field = require('../models/Field');
 const CropScan = require('../models/CropScan');
@@ -19,9 +20,12 @@ async function verifyFieldOwnership(farmerId, fieldId) {
 
   if (isDbConnected()) {
     try {
+      const idClauses = mongoose.isValidObjectId(fieldId)
+        ? [{ _id: fieldId }, { id: fieldId }]
+        : [{ id: fieldId }];
       const field = await Field.findOne({
-        _id: fieldId,
-        $or: [{ farmerId }, { user: farmerId }]
+        $or: idClauses,
+        farmerId
       }).lean();
       if (field) return field;
     } catch (_) {}
@@ -131,6 +135,7 @@ const getLatestCropHealth = async (req, res) => {
           message: 'Access denied: You do not own this farm parcel.'
         });
       }
+      fieldId = String(targetField._id || targetField.id || fieldId);
     }
 
     let record = null;
@@ -267,14 +272,15 @@ const getCropHealthHistory = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Authentication required' });
     }
 
-    const { fieldId } = req.params;
-    const field = await verifyFieldOwnership(farmerId, fieldId);
+    const { fieldId: rawFieldId } = req.params;
+    const field = await verifyFieldOwnership(farmerId, rawFieldId);
     if (!field) {
       return res.status(403).json({
         success: false,
         message: 'Access denied: You do not own this farm parcel.'
       });
     }
+    const fieldId = String(field._id || field.id || rawFieldId);
 
     const { period = '30d' } = req.query;
 
@@ -359,6 +365,7 @@ const recalculateCropHealth = async (req, res) => {
           message: 'Access denied: You do not own this farm parcel.'
         });
       }
+      fieldId = String(targetField._id || targetField.id || fieldId);
     }
 
     const newSnapshot = await calculateCropHealth({
