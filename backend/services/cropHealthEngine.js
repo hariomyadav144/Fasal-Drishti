@@ -22,7 +22,7 @@ const {
  * normalized over genuinely available factors, and insufficient coverage (<35%)
  * returns an honest "Insufficient Data / पर्याप्त डेटा उपलब्ध नहीं है" assessment.
  */
-const ENGINE_VERSION = '2.1';
+const ENGINE_VERSION = '2.2';
 
 const DEFAULT_FACTOR_WEIGHTS = {
   soilHealth: 0.20,          // Soil health & lab/type profile (20%)
@@ -427,6 +427,7 @@ function evaluateWaterMoisture(field, observation, telemetry = {}, weatherInput 
     ? weatherInput.soilMoistureVolumetric
     : null;
 
+  const explicitIrrMethod = String(field?.irrigationMethod || '').trim();
   const hasTelemetry = Boolean(
     explicitMoisturePct !== null ||
     liveSatSoilVol !== null ||
@@ -434,8 +435,9 @@ function evaluateWaterMoisture(field, observation, telemetry = {}, weatherInput 
     (irrigationAdv && irrigationAdv.urgency)
   );
   const hasIrrigationLog = irrigationHistory.length > 0;
+  const hasDeclaredIrrigation = Boolean(field?.crop && explicitIrrMethod && explicitIrrMethod.length > 1);
 
-  if (!hasTelemetry && !hasIrrigationLog) {
+  if (!hasTelemetry && !hasIrrigationLog && !hasDeclaredIrrigation) {
     return null;
   }
 
@@ -531,6 +533,29 @@ function evaluateWaterMoisture(field, observation, telemetry = {}, weatherInput 
     else score = thresholds.waterDemand === 'high' ? 38 : 52;
     detailsEn.push(`Last irrigation logged ${Math.round(daysSince)} day(s) ago (${field?.irrigationMethod || latestIrr.method || 'Standard'})`);
     detailsHi.push(`अंतिम सिंचाई ${Math.round(daysSince)} दिन पहले दर्ज`);
+  }
+
+  if (score === null && hasDeclaredIrrigation) {
+    const irrLower = explicitIrrMethod.toLowerCase();
+    const soilKey = resolveSoilClassKey(field?.soilType);
+    if (irrLower.includes('drip')) {
+      score = thresholds.waterDemand === 'high' ? 68 : 85;
+    } else if (irrLower.includes('sprinkler')) {
+      score = thresholds.waterDemand === 'high' ? 66 : 80;
+    } else if (irrLower.includes('flood') || irrLower.includes('canal')) {
+      score = thresholds.waterDemand === 'high' ? 84 : (thresholds.waterDemand === 'low' ? 64 : 74);
+    } else if (irrLower.includes('tube')) {
+      score = thresholds.waterDemand === 'high' ? 76 : 78;
+    } else if (irrLower.includes('rainfed')) {
+      score = thresholds.waterDemand === 'high' ? 38 : (thresholds.waterDemand === 'low' ? 66 : 52);
+    } else {
+      score = 72;
+    }
+    if (soilKey === 'sandy' && irrLower.includes('rainfed')) score -= 8;
+    else if (soilKey === 'black' && irrLower.includes('rainfed')) score += 4;
+    dataQuality = 'partial';
+    detailsEn.push(`Irrigation setup: ${explicitIrrMethod} for ${thresholds.waterDemand}-water crop`);
+    detailsHi.push(`सिंचाई प्रणाली: ${explicitIrrMethod}`);
   }
 
   if (score === null) return null;
@@ -1085,8 +1110,26 @@ async function calculateCropHealth({
 
   // 3. Resolve Weather (telemetryOverride -> fresh FieldMonitoringObservation -> live Open-Meteo for field centroid)
   let weatherInput = telemetryOverrides.weatherData || latestObservation?.weatherData || null;
-  const fieldLat = field.center?.lat ?? field.latitude ?? field.points?.[0]?.lat ?? null;
-  const fieldLng = field.center?.lng ?? field.longitude ?? field.points?.[0]?.lng ?? null;
+  let fieldLat = null;
+  let fieldLng = null;
+  if (Array.isArray(field.points) && field.points.length > 0) {
+    const validPts = field.points.filter(p => typeof p?.lat === 'number' && typeof p?.lng === 'number');
+    if (validPts.length > 0) {
+      fieldLat = validPts.reduce((s, p) => s + p.lat, 0) / validPts.length;
+      fieldLng = validPts.reduce((s, p) => s + p.lng, 0) / validPts.length;
+    }
+  }
+  if ((fieldLat === null || fieldLng === null) && field.center?.lat && field.center?.lng) {
+    const isStaleNashik = Math.abs(Number(field.center.lat) - 20.174) < 0.001 && Math.abs(Number(field.center.lng) - 73.985) < 0.001;
+    if (!isStaleNashik) {
+      fieldLat = Number(field.center.lat);
+      fieldLng = Number(field.center.lng);
+    }
+  }
+  if (fieldLat === null && typeof field.latitude === 'number' && typeof field.longitude === 'number') {
+    fieldLat = field.latitude;
+    fieldLng = field.longitude;
+  }
   if (!weatherInput && (fieldLat || profileDoc?.district)) {
     try {
       const liveW = await getFarmWeather(

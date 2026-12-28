@@ -159,8 +159,8 @@ const fieldSchema = new mongoose.Schema({
     required: true,
   },
   center: {
-    lat: { type: Number, default: 20.174 },
-    lng: { type: Number, default: 73.985 }
+    lat: { type: Number },
+    lng: { type: Number }
   },
   areaAcres: {
     type: Number,

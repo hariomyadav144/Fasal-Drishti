@@ -473,8 +473,22 @@ const saveField = async (req, res) => {
     return res.status(401).json({ success: false, message: 'Authentication required to save field.' });
   }
 
+  const computedCenter = fieldData.center && !(Math.abs(Number(fieldData.center.lat) - 20.174) < 0.001 && Math.abs(Number(fieldData.center.lng) - 73.985) < 0.001)
+    ? fieldData.center
+    : {
+        lat: Number((fieldData.points.reduce((s, p) => s + Number(p.lat || 0), 0) / fieldData.points.length).toFixed(6)),
+        lng: Number((fieldData.points.reduce((s, p) => s + Number(p.lng || 0), 0) / fieldData.points.length).toFixed(6)),
+      };
+  const enrichedPayload = {
+    ...fieldData,
+    center: computedCenter,
+    latitude: fieldData.latitude || computedCenter.lat,
+    longitude: fieldData.longitude || computedCenter.lng,
+    cornersCount: fieldData.points.length,
+  };
+
   // 1. ALWAYS permanently save to disk persistentStore first for 100% zero-data-loss guarantee
-  const savedDiskField = persistentStore.saveField(farmerId, fieldData);
+  const savedDiskField = persistentStore.saveField(farmerId, enrichedPayload);
 
   // 2. Keep in-memory statelessStore aligned
   try {
@@ -489,12 +503,12 @@ const saveField = async (req, res) => {
       if (queryId && queryId.match(/^[0-9a-fA-F]{24}$/)) {
         savedDbField = await Field.findOneAndUpdate(
           { _id: queryId, farmerId },
-          { ...fieldData, farmerId },
+          { ...enrichedPayload, farmerId },
           { new: true, upsert: true }
         );
       } else {
         savedDbField = await Field.create({
-          ...fieldData,
+          ...enrichedPayload,
           farmerId
         });
       }
