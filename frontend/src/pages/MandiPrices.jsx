@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLanguage } from '../context/LanguageContext';
+import { getActiveFarm, getCurrentUserId } from '../services/fieldService';
 import api from '../services/api';
 import { 
   Search, 
@@ -39,12 +40,17 @@ const OFFICIAL_COMMODITIES = [
 
 export default function MandiPrices() {
   const { lang, t } = useLanguage();
+  const initialActiveFarm = typeof window !== 'undefined' ? getActiveFarm(getCurrentUserId()) : null;
+  const rawFarmCrop = String(initialActiveFarm?.crop || '').split('(')[0].trim();
+  const matchedCommodity = rawFarmCrop && !rawFarmCrop.includes('खाली')
+    ? (OFFICIAL_COMMODITIES.find(c => c.value.toLowerCase().includes(rawFarmCrop.toLowerCase()) || c.labelEn.toLowerCase().includes(rawFarmCrop.toLowerCase()))?.value || 'Wheat')
+    : 'Wheat';
 
   // Filters
-  const [selectedState, setSelectedState] = useState('Uttar Pradesh');
-  const [selectedDistrict, setSelectedDistrict] = useState('Gorakhpur');
+  const [selectedState, setSelectedState] = useState(initialActiveFarm?.state || 'Uttar Pradesh');
+  const [selectedDistrict, setSelectedDistrict] = useState(initialActiveFarm?.district || 'Gorakhpur');
   const [selectedMarket, setSelectedMarket] = useState('All');
-  const [selectedCommodity, setSelectedCommodity] = useState('Wheat');
+  const [selectedCommodity, setSelectedCommodity] = useState(matchedCommodity);
   const [selectedDate, setSelectedDate] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 

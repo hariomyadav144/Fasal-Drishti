@@ -139,15 +139,15 @@ function MainApp() {
               <button
                 onClick={() => {
                   try {
-                    localStorage.setItem('krishi_demo_role', 'farmer');
-                    localStorage.setItem('krishi_token', 'krishi_demo_jwt_token_farmer_2026');
+                    localStorage.removeItem('fasal_user_session');
+                    localStorage.removeItem('krishi_token');
                   } catch (_) {}
                   window.location.hash = '#/home';
                   window.location.reload();
                 }}
                 className="w-full bg-white/10 hover:bg-white/20 text-emerald-300 font-semibold text-xs py-2 px-3 rounded-xl transition"
               >
-                📶 Continue Offline / ऑफलाइन चलाएं
+                🔑 Go to Login / लॉगिन पर जाएं
               </button>
             </div>
           </div>

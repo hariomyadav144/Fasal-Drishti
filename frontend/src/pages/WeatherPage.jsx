@@ -3,6 +3,7 @@ import { useLanguage } from '../context/LanguageContext';
 import api from '../services/api';
 import { fetchOpenMeteoWeather } from '../services/weatherService';
 import { reverseGeocode } from '../services/geocodingService';
+import { getActiveFarm, getCurrentUserId } from '../services/fieldService';
 import FarmLocationMap from '../components/FarmLocationMap';
 import { 
   CloudSun, 
@@ -38,7 +39,18 @@ export default function WeatherPage() {
       let lng = customLng;
       let name = customName;
 
-      // Only check stored historical coordinates if customLat/customLng are not passed
+      // Check active mapped farm centroid first, then stored historical coordinates
+      if (lat === undefined || lat === null || lng === undefined || lng === null) {
+        try {
+          const activeFarm = typeof window !== 'undefined' ? getActiveFarm(getCurrentUserId()) : null;
+          if (activeFarm && (activeFarm.latitude || activeFarm.center?.lat) && (activeFarm.longitude || activeFarm.center?.lng)) {
+            lat = Number(activeFarm.latitude || activeFarm.center.lat);
+            lng = Number(activeFarm.longitude || activeFarm.center.lng);
+            name = activeFarm.location || [activeFarm.village, activeFarm.district, activeFarm.state].filter(Boolean).join(', ') || activeFarm.fieldName || name;
+            mode = 'mapped_farm';
+          }
+        } catch (_) {}
+      }
       if (lat === undefined || lat === null || lng === undefined || lng === null) {
         try {
           const stored = localStorage.getItem('krishi_farm_coords');

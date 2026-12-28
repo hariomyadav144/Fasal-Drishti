@@ -251,28 +251,41 @@ export function calculateCropHealth(fieldId = 'default', contextData = {}) {
     dataSources.push({ name: 'Soil Health (20%)', nameHi: 'मृदा स्वास्थ्य (20%)', available: false });
   }
 
-  // 2. Water & Moisture (20%) - strictly per field monitoring cache, NEVER blind 82
+  // 2. Water & Moisture (20%) - strictly per field monitoring cache, irrigation setup, or sensor, NEVER blind 82
   const monCache = resolveUserScopedCache(uid, 'krishi_monitoring_cache', actualFieldId);
   const explicitMoisture = typeof targetField?.soilMoisturePercent === 'number'
     ? targetField.soilMoisturePercent
     : (typeof monCache?.moistureScore === 'number' ? monCache.moistureScore : null);
   const hasIrrLog = Array.isArray(targetField?.irrigationHistory) && targetField.irrigationHistory.length > 0;
-  if (explicitMoisture !== null || hasIrrLog) {
-    let m = explicitMoisture !== null ? explicitMoisture : 76;
-    if (t.water === 'high' && m < 60) m = Math.max(15, m - 8);
+  const irrMethodStr = String(targetField?.irrigationMethod || '').trim();
+  const hasDeclaredIrr = Boolean(cropName && irrMethodStr && irrMethodStr.length > 1);
+  if (explicitMoisture !== null || hasIrrLog || hasDeclaredIrr) {
+    let m = explicitMoisture;
+    if (m === null && hasIrrLog) m = 76;
+    if (m === null && hasDeclaredIrr) {
+      const il = irrMethodStr.toLowerCase();
+      if (il.includes('drip')) m = t.water === 'high' ? 68 : 85;
+      else if (il.includes('sprinkler')) m = t.water === 'high' ? 66 : 80;
+      else if (il.includes('flood') || il.includes('canal')) m = t.water === 'high' ? 84 : (t.water === 'low' ? 64 : 74);
+      else if (il.includes('tube')) m = t.water === 'high' ? 76 : 78;
+      else if (il.includes('rainfed')) m = t.water === 'high' ? 38 : (t.water === 'low' ? 66 : 52);
+      else m = 72;
+      if (resolveSoilClassKey(soilType) === 'sandy' && il.includes('rainfed')) m -= 8;
+    }
+    if (t.water === 'high' && m < 60 && explicitMoisture !== null) m = Math.max(15, m - 8);
     m = Math.max(15, Math.min(100, Math.round(m)));
-    factors.waterMoisture = { score: m, available: true, weight: DEFAULT_WEIGHTS.waterMoisture, dataQuality: explicitMoisture !== null ? 'measured' : 'partial', details: explicitMoisture !== null ? `Soil moisture score: ${m}%` : 'Recent irrigation logged', detailsHi: explicitMoisture !== null ? `नमी स्तर: ${m}%` : 'हालिया सिंचाई दर्ज' };
+    factors.waterMoisture = { score: m, available: true, weight: DEFAULT_WEIGHTS.waterMoisture, dataQuality: explicitMoisture !== null ? 'measured' : 'partial', details: explicitMoisture !== null ? `Soil moisture score: ${m}%` : (hasDeclaredIrr ? `Irrigation: ${irrMethodStr}` : 'Recent irrigation logged'), detailsHi: explicitMoisture !== null ? `नमी स्तर: ${m}%` : (hasDeclaredIrr ? `सिंचाई: ${irrMethodStr}` : 'हालिया सिंचाई दर्ज') };
     factors.soilMoisture = factors.waterMoisture;
     factors.irrigation = factors.waterMoisture;
     sumWeights += DEFAULT_WEIGHTS.waterMoisture;
     weightedSum += m * DEFAULT_WEIGHTS.waterMoisture;
     availCount++;
     if (m < 65) {
-      reasons.push(`⚠ Moisture low for ${cropName || 'crop'}`);
-      reasonsHi.push('⚠ मिट्टी में नमी कम है');
+      reasons.push(`⚠ Moisture/water stress for ${cropName || 'crop'}`);
+      reasonsHi.push('⚠ मिट्टी में नमी/सिंचाई तनाव');
     } else {
-      reasons.push('✓ Soil moisture adequate');
-      reasonsHi.push('✓ मिट्टी में नमी पर्याप्त है');
+      reasons.push(hasDeclaredIrr ? `✓ Irrigation ready (${irrMethodStr})` : '✓ Soil moisture adequate');
+      reasonsHi.push(hasDeclaredIrr ? `✓ सिंचाई प्रणाली सक्रिय (${irrMethodStr})` : '✓ मिट्टी में नमी पर्याप्त है');
     }
     dataSources.push({ name: 'Water & Moisture (20%)', nameHi: 'नमी व सिंचाई (20%)', available: true });
   } else {

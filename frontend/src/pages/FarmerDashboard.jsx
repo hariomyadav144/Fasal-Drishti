@@ -260,6 +260,19 @@ export default function FarmerDashboard({ setActiveTab }) {
       const preUid = user?._id || user?.id || (typeof window !== 'undefined' ? getCurrentUserId() : '');
       const preActiveFarm = preUid ? getActiveFarm(preUid) : null;
       const requestedFieldId = selectedHealthFieldId || preActiveFarm?.id || preActiveFarm?._id || 'default';
+      const activeCropQuery = String(preActiveFarm?.crop || dashboardData?.currentCrop?.cropName || 'Wheat').split('(')[0].trim();
+      const normalizedMandiCrop = activeCropQuery && !activeCropQuery.includes('खाली') ? activeCropQuery : 'Wheat';
+      const weatherParams = {};
+      if (preActiveFarm?.latitude && preActiveFarm?.longitude) {
+        weatherParams.latitude = preActiveFarm.latitude;
+        weatherParams.longitude = preActiveFarm.longitude;
+      } else if (preActiveFarm?.center?.lat && preActiveFarm?.center?.lng) {
+        weatherParams.latitude = preActiveFarm.center.lat;
+        weatherParams.longitude = preActiveFarm.center.lng;
+      }
+      if (preActiveFarm?.district) weatherParams.district = preActiveFarm.district;
+      if (preActiveFarm?.state) weatherParams.state = preActiveFarm.state;
+
       const [
         dashRes, 
         weatherRes, 
@@ -272,8 +285,8 @@ export default function FarmerDashboard({ setActiveTab }) {
         actionsRes
       ] = await Promise.all([
         api.get('/farmer/dashboard'),
-        api.get('/weather'),
-        api.get('/mandi/prices?commodity=Tomato'),
+        api.get('/weather', { params: weatherParams }),
+        api.get(`/mandi/prices?commodity=${encodeURIComponent(normalizedMandiCrop)}`),
         api.get('/tools/outbreaks'),
         fetchCropHistoryStats().catch(() => null),
         fetchMonitoringDashboardSummary().catch(() => []),

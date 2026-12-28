@@ -536,9 +536,9 @@ export default function CropHealthCircle({
                 onClick={handleMarkHarvest}
                 disabled={isActionLoading}
                 className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white flex items-center gap-1 transition shadow-2xs active:scale-95"
-                title="कटाई दर्ज करें (Harvest Confirmed / Empty Field)"
+                title={lang === 'hi' ? 'कटाई दर्ज करें (खाली खेत)' : 'Mark Harvested (Empty Field)'}
               >
-                <span>🌾 कटाई दर्ज करें</span>
+                <span>{lang === 'hi' ? '🌾 कटाई दर्ज करें' : '🌾 Mark Harvested'}</span>
               </button>
             )}
 
@@ -547,9 +547,9 @@ export default function CropHealthCircle({
                 onClick={handleSowNewCrop}
                 disabled={isActionLoading}
                 className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white flex items-center gap-1 transition shadow-2xs active:scale-95"
-                title="नई बुवाई दर्ज करें (Plant Wheat in Rabi)"
+                title={lang === 'hi' ? 'नई बुवाई दर्ज करें' : 'Sow New Crop'}
               >
-                <span>🌱 गेहूं की नई बुवाई</span>
+                <span>{lang === 'hi' ? '🌱 नई बुवाई दर्ज करें' : '🌱 Sow New Crop'}</span>
               </button>
             )}
 
@@ -557,9 +557,13 @@ export default function CropHealthCircle({
               onClick={() => handleToggleState(isHarvestSuspected ? 'active_crop' : 'harvest_suspected')}
               disabled={isActionLoading}
               className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 flex items-center gap-1 transition shadow-2xs active:scale-95"
-              title="कटाई संशय टॉगल करें (Simulate/Clear Harvest Suspected)"
+              title={lang === 'hi' ? 'कटाई संशय टॉगल करें' : 'Toggle Harvest Suspected Alert'}
             >
-              <span>{isHarvestSuspected ? '✓ सक्रिय फसल पुनः बहाल' : '⚠ कटाई संशय सिमुलेशन'}</span>
+              <span>
+                {isHarvestSuspected
+                  ? (lang === 'hi' ? '✓ सक्रिय फसल पुनः बहाल' : '✓ Restore Active Crop')
+                  : (lang === 'hi' ? '⚠ कटाई संशय सिमुलेशन' : '⚠ Simulate Harvest Alert')}
+              </span>
             </button>
           </div>
 
