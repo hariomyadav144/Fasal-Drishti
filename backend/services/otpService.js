@@ -10,7 +10,7 @@ const { isDbConnected } = require('../utils/statelessStore');
  */
 const otpStore = new Map();
 
-const OTP_EXPIRY_MS = 10 * 60 * 1000;         // 10 minutes
+const OTP_EXPIRY_MS = 5 * 60 * 1000;          // 5 minutes strict OTP expiry
 const RESEND_COOLDOWN_MS = 60 * 1000;         // 60 seconds cooldown
 const MAX_VERIFY_ATTEMPTS = 5;                // Max 5 attempts
 const RESET_TOKEN_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes to reset password
@@ -185,7 +185,7 @@ async function dispatchSingleSmsProvider(provider, cleanPhone, otp) {
     const payload =
       route === 'q'
         ? {
-            message: `Your Fasal Drishti password reset OTP is ${otp}. Valid for 10 minutes.`,
+            message: `Your Fasal Drishti password reset OTP is ${otp}. Valid for 5 minutes.`,
             language: 'english',
             route: 'q',
             numbers: cleanPhone,
@@ -229,7 +229,7 @@ async function dispatchSingleSmsProvider(provider, cleanPhone, otp) {
       new URLSearchParams({
         To: `+91${cleanPhone}`,
         From: process.env.TWILIO_PHONE_NUMBER.trim(),
-        Body: `Your Fasal Drishti password reset OTP is ${otp}. Valid for 10 minutes. Do not share this code.`,
+        Body: `Your Fasal Drishti password reset OTP is ${otp}. Valid for 5 minutes. Do not share this code.`,
       }).toString(),
       {
         headers: {
@@ -275,7 +275,7 @@ async function dispatchEmailFallback(email, otp) {
       from: process.env.EMAIL_FROM || 'Fasal Drishti <onboarding@resend.dev>',
       to: [email],
       subject: 'Fasal Drishti Password Reset OTP',
-      text: `Your Fasal Drishti password reset OTP is ${otp}. Valid for 10 minutes. Do not share it with anyone.`,
+      text: `Your Fasal Drishti password reset OTP is ${otp}. Valid for 5 minutes. Do not share it with anyone.`,
     },
     {
       headers: {
@@ -322,13 +322,27 @@ async function sendOtp(phone, options = {}) {
     try {
       dispatchResult = await dispatchSingleSmsProvider(activeSmsProvider, cleanPhone, otp);
     } catch (providerErr) {
-      console.error(`[OTP Service] ${activeSmsProvider} dispatch error:`, providerErr.response?.data || providerErr.message);
-      if (IS_PRODUCTION) {
-        const err = new Error(`SMS OTP delivery failed via ${activeSmsProvider}. Please try again shortly.`);
-        err.code = 'SMS_DELIVERY_FAILED';
+      const httpStatus = providerErr.response?.status;
+      const safeDetail = String(providerErr.response?.data?.Details || providerErr.response?.data?.message || providerErr.message || '')
+        .replace(/\/API\/V1\/[^/]+\//gi, '/API/V1/[REDACTED]/');
+      console.error(`[OTP Service] ${activeSmsProvider} dispatch error (${httpStatus || providerErr.code || 'ERR'}):`, safeDetail);
+
+      if (httpStatus === 401 || httpStatus === 403 || /invalid api key|unauthorized/i.test(safeDetail)) {
+        const err = new Error(`SMS gateway authentication failed (${activeSmsProvider}). Verify the server API credentials.`);
+        err.code = 'INVALID_SMS_CREDENTIALS';
         err.statusCode = 502;
         throw err;
       }
+      if (providerErr.code === 'ECONNABORTED' || providerErr.code === 'ENOTFOUND' || providerErr.code === 'ETIMEDOUT') {
+        const err = new Error('Network error while contacting SMS gateway. Please try again.');
+        err.code = 'SMS_NETWORK_ERROR';
+        err.statusCode = 504;
+        throw err;
+      }
+      const err = new Error(`SMS OTP delivery failed via ${activeSmsProvider}. Please verify gateway balance/template and try again.`);
+      err.code = 'SMS_DELIVERY_FAILED';
+      err.statusCode = 502;
+      throw err;
     }
   } else if (options.email && hasEmailProvider()) {
     try {
@@ -360,8 +374,8 @@ async function sendOtp(phone, options = {}) {
     verified: false,
   });
 
-  if (!IS_PRODUCTION) {
-    console.log(`[OTP Service DEV] +91-${cleanPhone} OTP: ${otp}`);
+  if (!IS_PRODUCTION && !dispatchResult.sent) {
+    console.log(`[OTP Service DEV] +91-${cleanPhone} OTP generated (local dev console only).`);
   }
 
   return {
@@ -373,7 +387,7 @@ async function sendOtp(phone, options = {}) {
     deliveryChannel: dispatchResult.sent ? dispatchResult.channel : 'dev_console',
     provider: dispatchResult.provider || 'dev',
     cooldownSeconds: Math.ceil(RESEND_COOLDOWN_MS / 1000),
-    debugOtp: !IS_PRODUCTION ? otp : undefined,
+    debugOtp: (!IS_PRODUCTION && !dispatchResult.sent) ? otp : undefined,
   };
 }
 

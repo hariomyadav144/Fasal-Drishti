@@ -167,6 +167,18 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
             ? 'SMS OTP भेजने के लिए सर्वर पर SMS Gateway (FAST2SMS_API_KEY / TWOFACTOR_API_KEY / Twilio) कॉन्फ़िगर होना ज़रूरी है।'
             : 'SMS OTP gateway (FAST2SMS_API_KEY / TWOFACTOR_API_KEY / Twilio) is not configured on the server yet.'
         );
+      } else if (code === 'INVALID_SMS_CREDENTIALS') {
+        setError(
+          lang === 'hi'
+            ? 'सर्वर पर SMS Gateway API कुंजी अमान्य है। कृपया एडमिन से संपर्क करें।'
+            : 'SMS Gateway API credentials on the server failed authentication.'
+        );
+      } else if (code === 'SMS_NETWORK_ERROR' || code === 'SMS_DELIVERY_FAILED') {
+        setError(
+          lang === 'hi'
+            ? 'SMS OTP भेजने में सर्वर नेटवर्क/गेटवे त्रुटि हुई। कृपया थोड़ी देर बाद पुनः प्रयास करें।'
+            : err.response?.data?.message || 'SMS OTP delivery failed. Please try again shortly.'
+        );
       } else {
         setError(err.response?.data?.message || err.message || 'Error sending OTP. Please try again.');
       }
@@ -417,6 +429,11 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
                       id="forgot-password-link"
                       onClick={() => {
                         setForgotPhone(phone);
+                        setOtp('');
+                        setResetToken('');
+                        setNewPassword('');
+                        setConfirmPassword('');
+                        setDevOtpHint('');
                         setError('');
                         setSuccessMessage('');
                         setMode('forgot_phone');
@@ -623,7 +640,7 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
                       required
                       value={otp}
                       onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                      placeholder="123456"
+                      placeholder="••••••"
                       className="block w-full pl-10 pr-11 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-lg font-bold tracking-widest text-center focus:bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none transition"
                     />
                     <div className="absolute inset-y-0 right-1.5 flex items-center">
