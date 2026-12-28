@@ -62,7 +62,7 @@ export default function FieldDataForm({
   const [fieldName, setFieldName] = useState(
     initialField?.fieldName || (createNew ? `Farm ${(farmCount || 0) + 1}` : '')
   );
-  const [crop, setCrop] = useState(initialField?.crop || 'Paddy');
+  const [crop, setCrop] = useState(initialField?.crop || '');
   const [season, setSeason] = useState(initialField?.season || 'Kharif (Monsoon)');
   const [farmerName, setFarmerName] = useState(initialField?.farmerName || '');
   const [soilType, setSoilType] = useState(initialField?.soilType || 'Alluvial Soil');
@@ -134,7 +134,7 @@ export default function FieldDataForm({
       if (initialField.notes !== undefined) setNotes(initialField.notes);
     } else {
       setFieldName(`Farm ${(farmCount || 0) + 1}`);
-      setCrop('Paddy');
+      setCrop('');
       setSeason('Kharif (Monsoon)');
       setNotes('');
       setFormError('');
@@ -194,6 +194,15 @@ export default function FieldDataForm({
         lang === 'hi'
           ? 'कृपया खेत का नाम दर्ज करें।'
           : 'Please enter a name for this field.'
+      );
+      return;
+    }
+
+    if (!crop) {
+      setFormError(
+        lang === 'hi'
+          ? 'कृपया अपनी फसल चुनें (जैसे Wheat / Paddy / Mustard)।'
+          : 'Please select a crop for this field.'
       );
       return;
     }
@@ -378,9 +387,11 @@ export default function FieldDataForm({
             <select
               id="select-crop"
               value={crop}
+              required
               onChange={(e) => handleCropSelect(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-50/50 text-xs font-bold text-slate-900 cursor-pointer"
             >
+              <option value="">{lang === 'hi' ? '-- फसल चुनें --' : '-- Select Crop --'}</option>
               {CROP_OPTIONS.map((c) => (
                 <option key={c} value={c}>
                   {c}

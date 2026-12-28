@@ -1708,32 +1708,39 @@ const STATELESS_HEALTH_RECORDS = [
 
 function saveStatelessHealthRecord(record) {
   const newRec = {
-    _id: `rec_hlth_${Date.now()}`,
+    _id: `rec_hlth_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     createdAt: new Date().toISOString(),
-    ...record
+    ...record,
+    farmerId: record?.farmerId ? String(record.farmerId) : undefined,
+    fieldId: record?.fieldId ? String(record.fieldId) : undefined,
   };
   STATELESS_HEALTH_RECORDS.unshift(newRec);
   return newRec;
 }
 
 function getStatelessLatestHealthRecord(fieldId, farmerId) {
+  const fIdStr = fieldId ? String(fieldId) : null;
+  const uIdStr = farmerId ? String(farmerId) : null;
   const matching = STATELESS_HEALTH_RECORDS.filter(r => {
-    if (fieldId && r.fieldId !== fieldId) return false;
-    if (farmerId && r.farmerId !== farmerId) return false;
+    if (fIdStr && String(r.fieldId || '') !== fIdStr) return false;
+    if (uIdStr && String(r.farmerId || '') !== uIdStr) return false;
     return true;
   });
-  return matching[0] || STATELESS_HEALTH_RECORDS[0] || null;
+  return matching[0] || null;
 }
 
-function getStatelessHealthHistory(fieldId, period = '30d') {
+function getStatelessHealthHistory(fieldId, period = '30d', farmerId = null) {
   let days = 30;
   if (period === '7d') days = 7;
   else if (period === '90d' || period === '3m') days = 90;
   else if (period === 'all') days = 365;
 
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+  const fIdStr = fieldId ? String(fieldId) : null;
+  const uIdStr = farmerId ? String(farmerId) : null;
   return STATELESS_HEALTH_RECORDS.filter(r => {
-    if (fieldId && r.fieldId !== fieldId) return false;
+    if (fIdStr && String(r.fieldId || '') !== fIdStr) return false;
+    if (uIdStr && String(r.farmerId || '') !== uIdStr) return false;
     const t = new Date(r.calculatedAt || r.createdAt).getTime();
     return t >= cutoff;
   }).sort((a, b) => new Date(a.calculatedAt).getTime() - new Date(b.calculatedAt).getTime());

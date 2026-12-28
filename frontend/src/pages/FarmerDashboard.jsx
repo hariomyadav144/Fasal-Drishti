@@ -89,19 +89,22 @@ const getInitialDashboardData = (user) => {
     const activeFarm = typeof window !== 'undefined' ? getActiveFarm(currentUid) : null;
     const userFarm = activeFarm || (userFarms.length > 0 ? userFarms[0] : null);
     const userProfile = currentUid ? safeParse(`krishi_profile_${currentUid}`) : null;
-    const userCurrentCrop = userFarm ? { 
-      name: userFarm.crop || 'Paddy', 
-      cropName: userFarm.crop || 'Paddy',
-      stage: userFarm.cropStage || 'Vegetative Stage'
+    const savedCropDoc = currentUid ? safeParse(`krishi_current_crop_${currentUid}`) : null;
+    const resolvedCropName = userFarm?.crop || savedCropDoc?.cropName || savedCropDoc?.name || '';
+    const userCurrentCrop = resolvedCropName ? {
+      name: resolvedCropName,
+      cropName: resolvedCropName,
+      stage: userFarm?.cropStage || savedCropDoc?.cropStage || 'Vegetative Stage'
     } : null;
 
     let initialScore = null;
     if (userFarm) {
       const h = calculateCropHealth(userFarm.id || 'default', {
+        targetField: userFarm,
         farm: userFarm,
         currentCrop: userCurrentCrop,
         userId: currentUid,
-        weatherData: safeParse('krishi_weather_cache') || MOCK_WEATHER
+        weatherData: safeParse(`krishi_weather_cache_${currentUid}`) || safeParse('krishi_weather_cache')
       });
       initialScore = h.healthScore;
     }
@@ -218,11 +221,13 @@ export default function FarmerDashboard({ setActiveTab }) {
     const targetFarm = activeFarm || (userFarms.length > 0 ? userFarms[0] : null);
 
     if (targetFarm) {
+      const targetCropName = targetFarm.crop || (currentUid ? safeParse(`krishi_current_crop_${currentUid}`)?.cropName : '') || '';
       return calculateCropHealth(targetFarm.id || 'default', {
+        targetField: targetFarm,
         farm: targetFarm,
-        currentCrop: { name: targetFarm.crop || 'Paddy', cropName: targetFarm.crop || 'Paddy', stage: targetFarm.cropStage || 'Vegetative Stage' },
+        currentCrop: targetCropName ? { name: targetCropName, cropName: targetCropName, stage: targetFarm.cropStage || 'Vegetative Stage' } : null,
         userId: currentUid,
-        weatherData: safeParse('krishi_weather_cache') || MOCK_WEATHER
+        weatherData: safeParse(`krishi_weather_cache_${currentUid}`) || safeParse('krishi_weather_cache')
       });
     }
 
@@ -287,14 +292,23 @@ export default function FarmerDashboard({ setActiveTab }) {
 
       if (dashRes?.data?.success && dashRes.data?.data) {
         let respData = dashRes.data.data;
+        if (currentUid && respData.currentCrop?.cropName) {
+          safeSet(`krishi_current_crop_${currentUid}`, respData.currentCrop);
+        }
         if (!isDemo && activeFarm) {
+          const syncedCropName = activeFarm.crop || respData.currentCrop?.cropName || respData.currentCrop?.name || '';
+          const syncedCropObj = syncedCropName ? {
+            name: syncedCropName,
+            cropName: syncedCropName,
+            stage: activeFarm.cropStage || respData.currentCrop?.cropStage || 'Vegetative Stage'
+          } : respData.currentCrop;
           respData = {
             ...respData,
-            farm: activeFarm,
-            currentCrop: { name: activeFarm.crop || 'Paddy', cropName: activeFarm.crop || 'Paddy', stage: activeFarm.cropStage || 'Vegetative Stage' },
-            crops: [{ name: activeFarm.crop || 'Paddy', cropName: activeFarm.crop || 'Paddy', stage: activeFarm.cropStage || 'Vegetative Stage' }]
+            farm: { ...activeFarm, crop: syncedCropName || activeFarm.crop },
+            currentCrop: syncedCropObj,
+            crops: syncedCropObj ? [syncedCropObj] : (respData.crops || [])
           };
-        } else if (!isDemo && !hasUserFarms) {
+        } else if (!isDemo && !hasUserFarms && !respData.currentCrop) {
           respData = {
             ...respData,
             farm: null,
@@ -305,12 +319,12 @@ export default function FarmerDashboard({ setActiveTab }) {
         }
         setDashboardData(respData);
         safeSet(`krishi_dash_cache_${currentUid || 'anonymous'}`, respData);
-      } else if (!isDemo && activeFarm) {
+      } else if (!isDemo && activeFarm && activeFarm.crop) {
         setDashboardData(prev => ({
           ...prev,
           farm: activeFarm,
-          currentCrop: { name: activeFarm.crop || 'Paddy', cropName: activeFarm.crop || 'Paddy', stage: activeFarm.cropStage || 'Vegetative Stage' },
-          crops: [{ name: activeFarm.crop || 'Paddy', cropName: activeFarm.crop || 'Paddy', stage: activeFarm.cropStage || 'Vegetative Stage' }]
+          currentCrop: { name: activeFarm.crop, cropName: activeFarm.crop, stage: activeFarm.cropStage || 'Vegetative Stage' },
+          crops: [{ name: activeFarm.crop, cropName: activeFarm.crop, stage: activeFarm.cropStage || 'Vegetative Stage' }]
         }));
       }
       if (weatherRes?.data?.success) {
@@ -368,35 +382,40 @@ export default function FarmerDashboard({ setActiveTab }) {
             return {
               fieldId: f.id || f._id,
               fieldName: f.fieldName || f.name || 'Farm',
-              crop: f.crop || 'Paddy',
-              cropStage: f.cropStage || 'Vegetative Stage',
+              crop: f.crop || h.crop || '',
+              cropStage: f.cropStage || h.cropStage || '',
               location: f.location || '',
-              healthScore: h.healthScore || 87,
-              status: h.status || 'Healthy'
+              healthScore: h.healthScore,
+              insufficientData: h.insufficientData,
+              assessmentStatus: h.assessmentStatus,
+              status: h.status,
+              statusHi: h.statusHi,
             };
           });
           setHealthFieldsSummary(fallbackSummaries);
         }
       }
-      if (!isDemo && !hasUserFarms) {
+      if (!isDemo && !hasUserFarms && !(latestHealthRes && latestHealthRes.hasField)) {
         setCropHealthData({
           hasField: false,
+          insufficientData: true,
+          assessmentStatus: 'insufficient_data',
           healthScore: null,
           status: 'Insufficient Data',
+          statusHi: 'पर्याप्त डेटा उपलब्ध नहीं है',
           message: 'Welcome to Fasal Drishti! Add your first farm to begin.',
         });
+      } else if (latestHealthRes && !latestHealthRes.fieldName?.toLowerCase()?.includes('plot a')) {
+        setCropHealthData({ ...latestHealthRes, location: activeFarm?.location || latestHealthRes.location });
       } else if (activeFarm) {
         const computed = calculateCropHealth(activeFarm.id || 'default', {
+          targetField: activeFarm,
           farm: activeFarm,
-          currentCrop: { name: activeFarm.crop || 'Paddy', cropName: activeFarm.crop || 'Paddy', stage: activeFarm.cropStage || 'Vegetative Stage' },
+          currentCrop: activeFarm.crop ? { name: activeFarm.crop, cropName: activeFarm.crop, stage: activeFarm.cropStage || 'Vegetative Stage' } : null,
           userId: currentUid,
           weatherData
         });
-        if (latestHealthRes && typeof latestHealthRes.healthScore === 'number' && !latestHealthRes.fieldName?.toLowerCase()?.includes('plot a')) {
-          setCropHealthData({ ...computed, ...latestHealthRes, location: activeFarm.location || computed.location });
-        } else {
-          setCropHealthData(computed);
-        }
+        setCropHealthData(computed);
       }
     } catch (e) {
       console.warn('Dashboard background refresh note:', e.message);
@@ -416,9 +435,11 @@ export default function FarmerDashboard({ setActiveTab }) {
       const userFarms = getFarms(uid);
       const activeFarm = getActiveFarm(uid) || (userFarms.length > 0 ? userFarms[0] : null);
       if (activeFarm) {
+        const cName = activeFarm.crop || safeParse(`krishi_current_crop_${uid}`)?.cropName || '';
         const calculated = calculateCropHealth(activeFarm.id || 'default', {
+          targetField: activeFarm,
           farm: activeFarm,
-          currentCrop: { name: activeFarm.crop || 'Paddy', cropName: activeFarm.crop || 'Paddy', stage: activeFarm.cropStage || 'Vegetative Stage' },
+          currentCrop: cName ? { name: cName, cropName: cName, stage: activeFarm.cropStage || 'Vegetative Stage' } : null,
           userId: uid,
           weatherData
         });
@@ -448,23 +469,23 @@ export default function FarmerDashboard({ setActiveTab }) {
           ...prev,
           farm: updatedFarm,
           currentCrop: { 
-            name: isFarmEmpty ? 'खाली खेत (Empty Field)' : (updatedFarm.crop || 'Paddy'), 
-            cropName: isFarmEmpty ? 'खाली खेत (Empty Field)' : (updatedFarm.crop || 'Paddy'), 
-            stage: isFarmEmpty ? 'Bare Soil / Post-Harvest' : (updatedFarm.cropStage || 'Vegetative Stage') 
+            name: isFarmEmpty ? 'खाली खेत (Empty Field)' : (updatedFarm.crop || ''), 
+            cropName: isFarmEmpty ? 'खाली खेत (Empty Field)' : (updatedFarm.crop || ''), 
+            stage: isFarmEmpty ? 'Bare Soil / Post-Harvest' : (updatedFarm.cropStage || '') 
           },
           crops: [{ 
-            name: isFarmEmpty ? 'खाली खेत (Empty Field)' : (updatedFarm.crop || 'Paddy'), 
-            cropName: isFarmEmpty ? 'खाली खेत (Empty Field)' : (updatedFarm.crop || 'Paddy'), 
-            stage: isFarmEmpty ? 'Bare Soil / Post-Harvest' : (updatedFarm.cropStage || 'Vegetative Stage') 
+            name: isFarmEmpty ? 'खाली खेत (Empty Field)' : (updatedFarm.crop || ''), 
+            cropName: isFarmEmpty ? 'खाली खेत (Empty Field)' : (updatedFarm.crop || ''), 
+            stage: isFarmEmpty ? 'Bare Soil / Post-Harvest' : (updatedFarm.cropStage || '') 
           }]
         }));
 
         const newHealth = calculateCropHealth(updatedFarm.id || 'default', {
           farm: updatedFarm,
           currentCrop: { 
-            name: updatedFarm.crop || 'Paddy', 
-            cropName: updatedFarm.crop || 'Paddy', 
-            stage: updatedFarm.cropStage || 'Vegetative Stage' 
+            name: updatedFarm.crop || '', 
+            cropName: updatedFarm.crop || '', 
+            stage: updatedFarm.cropStage || '' 
           },
           userId: currentUid,
           weatherData
@@ -494,12 +515,14 @@ export default function FarmerDashboard({ setActiveTab }) {
     const activated = activateFarm(fieldId, currentUid);
 
     const targetFarm = activated || dashboardData?.farm;
-    const targetCrop = activated 
-      ? { name: activated.crop || 'Paddy', cropName: activated.crop || 'Paddy', stage: activated.cropStage || 'Vegetative Stage' }
+    const targetCropName = activated?.crop || dashboardData?.currentCrop?.cropName || '';
+    const targetCrop = activated && targetCropName
+      ? { name: targetCropName, cropName: targetCropName, stage: activated.cropStage || 'Vegetative Stage' }
       : dashboardData?.currentCrop;
 
     // Instant dynamic recalculation for selected field
     const immediateData = calculateCropHealth(fieldId, {
+      targetField: targetFarm,
       farm: targetFarm,
       currentCrop: targetCrop,
       userId: currentUid,
@@ -507,7 +530,7 @@ export default function FarmerDashboard({ setActiveTab }) {
     });
     setCropHealthData(immediateData);
 
-    if (activated) {
+    if (activated && targetCrop) {
       setDashboardData(prev => ({
         ...prev,
         farm: activated,
@@ -518,12 +541,13 @@ export default function FarmerDashboard({ setActiveTab }) {
 
     try {
       const data = await fetchLatestCropHealth(fieldId, {
-        farm: dashboardData?.farm,
-        currentCrop: dashboardData?.currentCrop,
+        targetField: targetFarm,
+        farm: targetFarm,
+        currentCrop: targetCrop,
         recentAnalyses: dashboardData?.recentAnalyses,
         weatherData
       });
-      if (data && typeof data.healthScore === 'number') {
+      if (data && data.hasField !== undefined) {
         setCropHealthData(data);
       }
     } catch (err) {
@@ -540,7 +564,7 @@ export default function FarmerDashboard({ setActiveTab }) {
         recentAnalyses: dashboardData?.recentAnalyses,
         weatherData
       });
-      if (updated && typeof updated.healthScore === 'number') {
+      if (updated && updated.hasField !== undefined) {
         setCropHealthData(updated);
       }
       fetchCropHealthSummary().then(res => {

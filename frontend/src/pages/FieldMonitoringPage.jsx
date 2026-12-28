@@ -124,20 +124,20 @@ export default function FieldMonitoringPage({ setActiveTab }) {
         list = [{
           fieldId: fId,
           fieldName: activeFarm.fieldName || activeFarm.name || 'खेत',
-          crop: activeFarm.crop || 'Paddy',
-          areaAcres: Number(activeFarm.areaAcres || activeFarm.farmArea || 1.2),
+          crop: activeFarm.crop || '',
+          areaAcres: Number(activeFarm.areaAcres || activeFarm.farmArea || 0),
           areaUnit: 'Acres',
-          soilType: activeFarm.soilType || 'Alluvial Soil',
-          season: activeFarm.season || 'Kharif',
+          soilType: activeFarm.soilType || '',
+          season: activeFarm.season || '',
           boundary: points,
           latitude: lat,
           longitude: lng,
-          healthScore: isBare ? 40 : 84,
-          ndviMean: isBare ? 0.18 : 0.74,
-          status: isBare ? 'खाली जमीन' : 'सक्रिय फसल',
-          statusColor: isBare ? '#F59E0B' : '#10B981',
-          lastScan: 'आज, लाइव उपग्रह',
-          soilMoisture: isBare ? '22%' : '34%'
+          healthScore: activeFarm.healthScore ?? null,
+          ndviMean: null,
+          status: isBare ? 'खाली जमीन' : (activeFarm.crop ? 'डेटा जांच लंबित' : 'पर्याप्त डेटा उपलब्ध नहीं है'),
+          statusColor: isBare ? '#F59E0B' : '#64748B',
+          lastScan: null,
+          soilMoisture: null
         }];
       }
 

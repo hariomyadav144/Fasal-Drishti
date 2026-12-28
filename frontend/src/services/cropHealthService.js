@@ -16,53 +16,93 @@ const safeSet = (key, val) => {
   } catch (_) {}
 };
 
+const DEFAULT_WEIGHTS = {
+  soilHealth: 0.20,
+  waterMoisture: 0.20,
+  weatherSuitability: 0.15,
+  vegetationSatellite: 0.20,
+  diseasePest: 0.15,
+  growthManagement: 0.10,
+};
+
+const CROP_THRESHOLDS = {
+  wheat: { optMin: 12, optMax: 25, heat: 31, cold: 5, humMax: 75, humMin: 35, water: 'medium', phMin: 6.0, phMax: 7.5 },
+  paddy: { optMin: 22, optMax: 34, heat: 39, cold: 16, humMax: 90, humMin: 55, water: 'high', phMin: 5.5, phMax: 7.2 },
+  mustard: { optMin: 10, optMax: 25, heat: 30, cold: 4, humMax: 72, humMin: 35, water: 'low', phMin: 6.0, phMax: 7.6 },
+  maize: { optMin: 20, optMax: 32, heat: 37, cold: 12, humMax: 80, humMin: 45, water: 'medium', phMin: 5.8, phMax: 7.5 },
+  cotton: { optMin: 21, optMax: 35, heat: 40, cold: 15, humMax: 75, humMin: 40, water: 'medium', phMin: 6.0, phMax: 8.2 },
+  sugarcane: { optMin: 22, optMax: 35, heat: 40, cold: 14, humMax: 85, humMin: 50, water: 'high', phMin: 6.0, phMax: 7.8 },
+  tomato: { optMin: 18, optMax: 29, heat: 35, cold: 10, humMax: 75, humMin: 45, water: 'medium', phMin: 5.8, phMax: 7.2 },
+  potato: { optMin: 14, optMax: 24, heat: 30, cold: 6, humMax: 80, humMin: 50, water: 'medium', phMin: 5.2, phMax: 6.8 },
+};
+
+function getThresholds(cropName) {
+  const s = String(cropName || '').toLowerCase();
+  if (s.includes('wheat') || s.includes('गेहूं')) return CROP_THRESHOLDS.wheat;
+  if (s.includes('paddy') || s.includes('rice') || s.includes('धान') || s.includes('चावल')) return CROP_THRESHOLDS.paddy;
+  if (s.includes('mustard') || s.includes('सरसों')) return CROP_THRESHOLDS.mustard;
+  if (s.includes('maize') || s.includes('मक्का')) return CROP_THRESHOLDS.maize;
+  if (s.includes('cotton') || s.includes('कपास')) return CROP_THRESHOLDS.cotton;
+  if (s.includes('sugarcane') || s.includes('गन्ना')) return CROP_THRESHOLDS.sugarcane;
+  if (s.includes('tomato') || s.includes('टमाटर')) return CROP_THRESHOLDS.tomato;
+  if (s.includes('potato') || s.includes('आलू')) return CROP_THRESHOLDS.potato;
+  return { optMin: 18, optMax: 32, heat: 38, cold: 8, humMax: 80, humMin: 40, water: 'medium', phMin: 6.0, phMax: 7.5 };
+}
+
+function resolveUserScopedCache(uid, keyPrefix, fieldId = null) {
+  if (!uid) return null;
+  if (fieldId) {
+    const fVal = safeParse(`${keyPrefix}_${uid}_${fieldId}`);
+    if (fVal) return fVal;
+  }
+  return safeParse(`${keyPrefix}_${uid}`);
+}
+
 /**
- * Real Crop Health Calculation Engine:
- * Dynamically computes health percentage from actual available farm, field,
- * weather, scan, soil, and monitoring telemetry.
- * Strictly NO hardcoded or random values.
+ * Honest Offline/Fallback 6-Factor Crop Health Calculator:
+ * Matches backend weights (20/20/15/20/15/10), never injects fake defaults,
+ * isolates all storage strictly per userId + fieldId, and shows
+ * "पर्याप्त डेटा उपलब्ध नहीं है" when real measurements are insufficient.
  */
 export function calculateCropHealth(fieldId = 'default', contextData = {}) {
-  // 1. Get field & crop info - prioritizing farmer mapped farms
   const uid = contextData.userId || (typeof window !== 'undefined' ? getCurrentUserId() : null);
   const userFields = typeof window !== 'undefined' ? getFarms(uid) : [];
   const farm = contextData.farm || {};
   const currentCrop = contextData.currentCrop || {};
   const profile = contextData.profile || {};
 
-  let targetField = null;
-  if (Array.isArray(userFields) && userFields.length > 0) {
+  let targetField = contextData.targetField || null;
+  if (!targetField && Array.isArray(userFields) && userFields.length > 0) {
     if (fieldId && fieldId !== 'default') {
-      targetField = userFields.find(f => f.id === fieldId || f._id === fieldId) || userFields[0];
+      targetField = userFields.find(f => (f.id === fieldId || f._id === fieldId)) || userFields[0];
     } else {
       const active = typeof window !== 'undefined' ? getActiveFarm(uid) : null;
       targetField = active || userFields[0];
     }
-  } else if (contextData.farm && (contextData.farm.name || contextData.farm.fieldName)) {
+  } else if (!targetField && contextData.farm && (contextData.farm.name || contextData.farm.fieldName || contextData.farm.farmName)) {
     targetField = contextData.farm;
   }
 
-  // Determine crop name and field name from available real data
-  const cropName = targetField?.crop || currentCrop?.cropName || currentCrop?.name || farm?.mainCrop || farm?.crop || 'Paddy';
-  const cropStage = targetField?.cropStage || currentCrop?.stage || 'Vegetative Stage';
-  const fieldName = targetField?.fieldName || targetField?.name || (farm?.farmName || farm?.name || '');
-  const actualFieldId = targetField?.id || targetField?._id || (fieldId !== 'default' ? fieldId : null);
+  const cropName = String(
+    targetField?.crop ||
+    currentCrop?.cropName ||
+    currentCrop?.name ||
+    farm?.mainCrop ||
+    farm?.crop ||
+    ''
+  ).trim();
+  const cropStage = String(targetField?.cropStage || currentCrop?.cropStage || currentCrop?.stage || '').trim();
+  const fieldName = targetField?.fieldName || targetField?.name || farm?.farmName || farm?.name || '';
+  const actualFieldId = String(targetField?.id || targetField?._id || (fieldId !== 'default' ? fieldId : ''));
   const location = targetField?.location || farm?.location || [profile?.village, profile?.district, profile?.state].filter(Boolean).join(', ') || '';
   const areaAcres = targetField?.areaAcres || farm?.areaAcres || farm?.farmArea || farm?.farmSize || 0;
-  const soilType = targetField?.soilType || farm?.soilType || 'Alluvial Soil';
+  const soilType = String(targetField?.soilType || farm?.soilType || '').trim();
 
-  // Check if farmer has at least farm/field or crop information
-  const hasFarmOrField = Boolean(
-    targetField || 
-    (farm?.farmSize && Number(farm.farmSize) > 0) || 
-    (areaAcres && Number(areaAcres) > 0) ||
-    currentCrop?.name || 
-    currentCrop?.cropName
-  );
-
-  if (!hasFarmOrField || !fieldName) {
+  if (!targetField || !fieldName) {
     return {
       hasField: false,
+      insufficientData: true,
+      assessmentStatus: 'insufficient_data',
       fieldId: null,
       fieldName: null,
       location: '',
@@ -70,64 +110,55 @@ export function calculateCropHealth(fieldId = 'default', contextData = {}) {
       soilType: '',
       crop: null,
       healthScore: null,
-      status: null,
-      statusHi: 'डेटा अनुपलब्ध',
+      status: 'Insufficient Data',
+      statusHi: 'पर्याप्त डेटा उपलब्ध नहीं है',
       confidence: 'Low',
+      confidenceScore: 0,
+      missingData: ['Mapped Farm / Field', 'Crop Selection', 'Soil & Moisture Data'],
+      missingDataHi: ['पंजीकृत खेत', 'फसल चयन', 'मिट्टी व नमी का डेटा'],
       message: 'Insufficient data to calculate crop health',
-      reasons: [],
-      reasonsHi: ['फसल स्वास्थ्य की गणना के लिए खेत जोड़ें।'],
+      reasons: ['Insufficient data: Add your farm and crop to begin assessment.'],
+      reasonsHi: ['पर्याप्त डेटा उपलब्ध नहीं है — गणना के लिए अपना खेत जोड़ें।'],
       dataSources: []
     };
   }
 
-  // Check explicit satellite field condition & harvest status
   const fieldCondition = targetField?.fieldCondition || targetField?.fieldStatus || 'active_crop';
-  const isConfirmedEmpty = fieldCondition === 'empty_field' || 
-                           (targetField?.crop && (targetField.crop.includes('खाली') || targetField.crop.toLowerCase().includes('bare') || targetField.crop.toLowerCase().includes('empty')));
-  const isHarvestSuspected = fieldCondition === 'harvest_suspected';
-  const isDataUnavailable = fieldCondition === 'insufficient_data';
-  const isUnknownCrop = fieldCondition === 'unknown_crop';
+  const isConfirmedEmpty = fieldCondition === 'empty_field' ||
+    (cropName && (cropName.includes('खाली') || cropName.toLowerCase().includes('bare') || cropName.toLowerCase().includes('empty')));
 
   if (isConfirmedEmpty) {
-    const previousCrop = targetField?.previousCrop || 'Paddy';
-    const harvestDate = targetField?.harvestConfirmedDate ? new Date(targetField.harvestConfirmedDate).toLocaleDateString('hi-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'हाल ही में';
-    const harvestDateEn = targetField?.harvestConfirmedDate ? new Date(targetField.harvestConfirmedDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recently';
-
+    const previousCrop = targetField?.previousCrop || null;
     return {
       hasField: true,
-      fieldId: actualFieldId,
+      insufficientData: false,
+      assessmentStatus: 'full',
+      fieldId: actualFieldId || null,
       fieldName,
       location,
       areaAcres,
       soilType,
-      crop: null, // Crucial: Active crop is null after confirmed harvest
+      crop: null,
       previousCrop,
       fieldCondition: 'empty_field',
       status: 'Empty Field',
       statusHi: 'खाली खेत (कटाई पूर्ण)',
-      healthScore: null, // No fake crop health score for empty land
+      healthScore: null,
       confidence: 'High',
-      lastObservationDate: targetField?.lastObservationDate || targetField?.harvestConfirmedDate || new Date().toISOString(),
-      satelliteProvider: 'Copernicus Sentinel-2B MSI (Level-2A)',
-      reasons: [
-        `✓ Harvesting confirmed by multi-pass Sentinel-2 observations (${harvestDateEn})`,
-        '✓ No active photosynthetic crop canopy detected; soil is fallow/bare'
-      ],
-      reasonsHi: [
-        `✓ उपग्रह सेंटिनल-2 द्वारा कटाई पूर्ण रूप से सत्यापित (${harvestDate})`,
-        '✓ खेत पर कोई सक्रिय फसल नहीं है; भूमि खाली/परती अवस्था में है'
-      ],
-      dataSources: [
-        { name: 'Copernicus Sentinel-2B L2A', available: true, detail: 'Multi-pass Surface Reflectance' },
-        { name: 'Field Water Balance', available: true, detail: 'Fallow soil balance' }
-      ]
+      confidenceScore: 100,
+      lastObservationDate: targetField?.lastObservationDate || targetField?.harvestConfirmedDate || null,
+      reasons: ['No active crop canopy detected; field is harvested or fallow.'],
+      reasonsHi: ['खेत अभी खाली/परती अवस्था में है।'],
+      dataSources: []
     };
   }
 
-  if (isHarvestSuspected) {
+  if (fieldCondition === 'harvest_suspected') {
     return {
       hasField: true,
-      fieldId: actualFieldId,
+      insufficientData: false,
+      assessmentStatus: 'preliminary',
+      fieldId: actualFieldId || null,
       fieldName,
       location,
       areaAcres,
@@ -138,402 +169,322 @@ export function calculateCropHealth(fieldId = 'default', contextData = {}) {
       statusHi: 'कटाई संभावित (पुष्टि प्रतीक्षित)',
       healthScore: 30,
       confidence: 'Medium',
-      lastObservationDate: targetField?.lastObservationDate || new Date().toISOString(),
-      satelliteProvider: 'Copernicus Sentinel-2B MSI (Level-2A)',
-      reasons: [
-        '⚠ Sustained vegetation index decline indicates possible harvesting',
-        '⚠ Confirmation pending subsequent satellite acquisition'
-      ],
-      reasonsHi: [
-        '⚠ वनस्पति आच्छादन में अचानक भारी गिरावट से कटाई की संभावना',
-        '⚠ आगामी उपग्रह पास द्वारा कटाई की पुष्टि प्रतीक्षित'
-      ],
-      dataSources: [
-        { name: 'Copernicus Sentinel-2B L2A', available: true, detail: 'Sharp NDVI Drop Detected' }
-      ]
+      confidenceScore: 50,
+      reasons: ['Vegetation decline suggests harvest may be underway.'],
+      reasonsHi: ['वनस्पति में गिरावट से कटाई की संभावना है।'],
+      dataSources: []
     };
   }
 
-  if (isDataUnavailable) {
-    const lastDate = targetField?.lastObservationDate ? new Date(targetField.lastObservationDate).toLocaleDateString('hi-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'हालिया अवलोकन';
+  if (fieldCondition === 'insufficient_data') {
     return {
       hasField: true,
-      fieldId: actualFieldId,
+      insufficientData: true,
+      assessmentStatus: 'insufficient_data',
+      fieldId: actualFieldId || null,
       fieldName,
       location,
       areaAcres,
       soilType,
-      crop: cropName,
+      crop: cropName || null,
       fieldCondition: 'insufficient_data',
-      status: 'Satellite Data Unavailable',
-      statusHi: 'उपग्रह डेटा अनुपलब्ध (घने बादल)',
+      status: 'Insufficient Data',
+      statusHi: 'पर्याप्त डेटा उपलब्ध नहीं है',
       healthScore: null,
       confidence: 'Low',
-      lastObservationDate: targetField?.lastObservationDate || null,
-      satelliteProvider: 'Copernicus Sentinel-2 (MSI L2A)',
-      reasons: [
-        '⚠ Cloud cover (>25%) obscured optical satellite sensors',
-        `✓ Last confirmed status: ${cropName} (${lastDate})`
-      ],
-      reasonsHi: [
-        '⚠ घने बादलों के आवरण (>25%) के कारण उपग्रह सेंसर बाधित रहे',
-        `✓ अंतिम पुष्ट स्थिति: ${cropName} (${lastDate})`
-      ],
-      dataSources: [
-        { name: 'Copernicus Sentinel-2', available: false, detail: 'Cloud cover exceeded threshold' }
-      ]
+      confidenceScore: 0,
+      missingData: ['Satellite Observation', 'Field Telemetry'],
+      missingDataHi: ['उपग्रह डेटा', 'खेत माप डेटा'],
+      reasons: ['Cloud cover obscured satellite pass and insufficient telemetry was available.'],
+      reasonsHi: ['पर्याप्त डेटा उपलब्ध नहीं है (उपग्रह व खेत माप लंबित)।'],
+      dataSources: []
     };
   }
 
-  if (isUnknownCrop) {
-    return {
-      hasField: true,
-      fieldId: actualFieldId,
-      fieldName,
-      location,
-      areaAcres,
-      soilType,
-      crop: null,
-      fieldCondition: 'unknown_crop',
-      status: 'Crop Status Unknown',
-      statusHi: 'फसल स्थिति अज्ञात',
-      healthScore: null,
-      confidence: 'Low',
-      lastObservationDate: targetField?.lastObservationDate || new Date().toISOString(),
-      satelliteProvider: 'Copernicus Sentinel-2B MSI (Level-2A)',
-      reasons: [
-        '⚠ Observed vegetation profile does not match known regional crop signatures',
-        '⚠ Insufficient reliable observations to confirm crop identity'
-      ],
-      reasonsHi: [
-        '⚠ दर्ज वनस्पति सूचकांक क्षेत्रीय फसल कैलेंडर से मेल नहीं खा रहा',
-        '⚠ पर्याप्त विश्वसनीय अवलोकनों के बाद स्वतः फसल वर्गीकरण होगा'
-      ],
-      dataSources: [
-        { name: 'Copernicus Sentinel-2B L2A', available: true, detail: 'Unclassified Canopy' }
-      ]
-    };
-  }
-
-  // 2. Telemetry Factors & Weights
+  const t = getThresholds(cropName);
   const factors = {};
   const reasons = [];
   const reasonsHi = [];
+  const missingData = [];
+  const missingDataHi = [];
   const dataSources = [];
-  let availableWeightTotal = 0;
-  let weightedScoreTotal = 0;
+  let sumWeights = 0;
+  let weightedSum = 0;
+  let availCount = 0;
 
-  // Factor A: Latest Crop Scan & Disease Detection
-  const recentScans = safeParse('krishi_recent_scans') || contextData.recentAnalyses || [];
-  const latestScan = Array.isArray(recentScans) && recentScans.length > 0 ? recentScans[0] : null;
+  // 1. Soil Health (20%)
+  const soilReport = targetField?.soilTestReports?.[0] || targetField?.soilTestReport || null;
+  const hasLab = Boolean(soilReport && (typeof soilReport.ph === 'number' || typeof soilReport.nitrogenKgPerHa === 'number'));
+  const hasSoilType = Boolean(soilType && soilType.length > 1);
+  if (hasLab || hasSoilType) {
+    let s = hasLab ? 85 : 74;
+    if (hasLab && typeof soilReport.ph === 'number' && (soilReport.ph < t.phMin || soilReport.ph > t.phMax)) s -= 15;
+    if (t.water === 'high' && soilType.toLowerCase().includes('sandy')) s -= 14;
+    factors.soilHealth = { score: Math.max(20, Math.min(100, s)), available: true, weight: DEFAULT_WEIGHTS.soilHealth, dataQuality: hasLab ? 'measured' : 'partial', details: hasLab ? `Soil lab pH ${soilReport.ph}` : `Declared soil: ${soilType}`, detailsHi: hasLab ? `मृदा परीक्षण pH ${soilReport.ph}` : `मिट्टी प्रकार: ${soilType}` };
+    factors.nutrients = factors.soilHealth;
+    sumWeights += DEFAULT_WEIGHTS.soilHealth;
+    weightedSum += factors.soilHealth.score * DEFAULT_WEIGHTS.soilHealth;
+    availCount++;
+    dataSources.push({ name: 'Soil Health (20%)', nameHi: 'मृदा स्वास्थ्य (20%)', available: true, detail: factors.soilHealth.details });
+  } else {
+    factors.soilHealth = { score: null, available: false, weight: DEFAULT_WEIGHTS.soilHealth, dataQuality: 'unavailable', details: 'Soil data unavailable', detailsHi: 'मिट्टी का डेटा उपलब्ध नहीं' };
+    factors.nutrients = factors.soilHealth;
+    missingData.push('Soil Test / Type');
+    missingDataHi.push('मृदा परीक्षण / प्रकार');
+    dataSources.push({ name: 'Soil Health (20%)', nameHi: 'मृदा स्वास्थ्य (20%)', available: false });
+  }
 
-  if (latestScan) {
-    let scanScore = 88;
-    const severity = (latestScan.severity || '').toLowerCase();
-    const problem = latestScan.detectedProblem || latestScan.disease || 'Healthy Canopy';
-    const problemHi = latestScan.detectedProblemHi || latestScan.diseaseHi || problem;
-
-    if (severity === 'critical' || severity === 'high') {
-      scanScore = 42;
-      reasons.push(`⚠ Active disease symptoms detected: ${problem}`);
-      reasonsHi.push(`⚠ सक्रिय रोग के लक्षण मिले: ${problemHi}`);
-    } else if (severity === 'medium' || severity === 'moderate') {
-      scanScore = 65;
-      reasons.push(`⚠ Moderate disease symptoms identified: ${problem}`);
-      reasonsHi.push(`⚠ मध्यम रोग लक्षण दिखे: ${problemHi}`);
-    } else if (severity === 'low') {
-      scanScore = 78;
-      reasons.push(`✓ Mild foliage symptoms: ${problem}`);
-      reasonsHi.push(`✓ हल्के लक्षण: ${problemHi}`);
+  // 2. Water & Moisture (20%) - strictly per field monitoring cache, NEVER blind 82
+  const monCache = resolveUserScopedCache(uid, 'krishi_monitoring_cache', actualFieldId);
+  const explicitMoisture = typeof targetField?.soilMoisturePercent === 'number'
+    ? targetField.soilMoisturePercent
+    : (typeof monCache?.moistureScore === 'number' ? monCache.moistureScore : null);
+  const hasIrrLog = Array.isArray(targetField?.irrigationHistory) && targetField.irrigationHistory.length > 0;
+  if (explicitMoisture !== null || hasIrrLog) {
+    let m = explicitMoisture !== null ? explicitMoisture : 76;
+    if (t.water === 'high' && m < 60) m = Math.max(15, m - 8);
+    m = Math.max(15, Math.min(100, Math.round(m)));
+    factors.waterMoisture = { score: m, available: true, weight: DEFAULT_WEIGHTS.waterMoisture, dataQuality: explicitMoisture !== null ? 'measured' : 'partial', details: explicitMoisture !== null ? `Soil moisture score: ${m}%` : 'Recent irrigation logged', detailsHi: explicitMoisture !== null ? `नमी स्तर: ${m}%` : 'हालिया सिंचाई दर्ज' };
+    factors.soilMoisture = factors.waterMoisture;
+    factors.irrigation = factors.waterMoisture;
+    sumWeights += DEFAULT_WEIGHTS.waterMoisture;
+    weightedSum += m * DEFAULT_WEIGHTS.waterMoisture;
+    availCount++;
+    if (m < 65) {
+      reasons.push(`⚠ Moisture low for ${cropName || 'crop'}`);
+      reasonsHi.push('⚠ मिट्टी में नमी कम है');
     } else {
-      scanScore = 95;
-      reasons.push('✓ No major disease detected in latest crop scan');
-      reasonsHi.push('✓ हालिया फसल जांच में कोई सक्रिय रोग नहीं मिला');
+      reasons.push('✓ Soil moisture adequate');
+      reasonsHi.push('✓ मिट्टी में नमी पर्याप्त है');
     }
-
-    const scanWeight = 0.30;
-    factors.cropCondition = {
-      score: scanScore,
-      weight: scanWeight,
-      status: scanScore >= 80 ? 'Healthy' : (scanScore >= 60 ? 'Attention Needed' : 'At Risk'),
-      detail: problem
-    };
-    weightedScoreTotal += scanScore * scanWeight;
-    availableWeightTotal += scanWeight;
-    dataSources.push({ name: 'Latest Crop Scan', available: true, detail: problem });
-  }
-
-  // Factor B: Weather Telemetry (Temperature, Humidity, Rain)
-  const weather = contextData.weatherData || safeParse('krishi_weather_cache') || {};
-  const currentTemp = weather?.current?.temperature ?? weather?.temperature ?? 27;
-  const currentHumidity = weather?.current?.relativeHumidity ?? weather?.humidity ?? 62;
-  const rain24h = weather?.forecastRainfall24h ?? weather?.precipitation ?? 0;
-
-  let weatherScore = 90;
-  let weatherNoteEn = 'Optimal growing temperature and humidity';
-  let weatherNoteHi = 'फसल वृद्धि हेतु उत्तम तापमान व आर्द्रता';
-
-  if (currentTemp > 36) {
-    weatherScore -= 22;
-    weatherNoteEn = 'High daytime temperature heat stress';
-    weatherNoteHi = 'अत्यधिक गर्मी का प्रभाव';
-    reasons.push('⚠ Elevated daytime temperature stress');
-    reasonsHi.push('⚠ अत्यधिक तापमान का प्रभाव');
-  } else if (currentTemp < 12) {
-    weatherScore -= 18;
-    weatherNoteEn = 'Cool night temperature stress';
-    weatherNoteHi = 'ठंड का हल्का प्रभाव';
+    dataSources.push({ name: 'Water & Moisture (20%)', nameHi: 'नमी व सिंचाई (20%)', available: true });
   } else {
-    reasons.push('✓ Weather conditions are suitable for crop growth');
-    reasonsHi.push('✓ मौसम की स्थिति फसल के लिए अनुकूल है');
+    factors.waterMoisture = { score: null, available: false, weight: DEFAULT_WEIGHTS.waterMoisture, dataQuality: 'unavailable', details: 'Moisture telemetry unavailable', detailsHi: 'नमी डेटा अनुपलब्ध' };
+    factors.soilMoisture = factors.waterMoisture;
+    factors.irrigation = factors.waterMoisture;
+    missingData.push('Soil Moisture / Irrigation');
+    missingDataHi.push('मिट्टी नमी / सिंचाई डेटा');
+    dataSources.push({ name: 'Water & Moisture (20%)', nameHi: 'नमी व सिंचाई (20%)', available: false });
   }
 
-  if (currentHumidity > 85) {
-    weatherScore -= 12;
-  }
-
-  const weatherWeight = 0.20;
-  factors.weather = {
-    score: Math.max(30, Math.min(100, weatherScore)),
-    weight: weatherWeight,
-    status: weatherScore >= 80 ? 'Suitable' : 'Attention Needed',
-    detail: `${currentTemp}°C, ${currentHumidity}% humidity • ${weatherNoteEn}`
-  };
-  weightedScoreTotal += weatherScore * weatherWeight;
-  availableWeightTotal += weatherWeight;
-  dataSources.push({ name: 'Local Weather Station', available: true, detail: `${currentTemp}°C, ${currentHumidity}% RH` });
-
-  // Factor C: Soil Moisture & Soil Type
-  const fieldSoil = soilType || targetField?.soilType || farm?.soilType || 'Alluvial Soil';
-  const monitoringData = safeParse('krishi_monitoring_cache') || {};
-  const moistureScore = typeof monitoringData?.moistureScore === 'number' ? monitoringData.moistureScore : 82;
-
-  let soilNoteEn = 'Soil moisture is in adequate range';
-  let soilNoteHi = 'मिट्टी में नमी की मात्रा अनुकूल है';
-
-  if (moistureScore < 50) {
-    reasons.push('⚠ Soil moisture is lower than optimal');
-    reasonsHi.push('⚠ मिट्टी में नमी आवश्यक स्तर से कम है');
-    soilNoteEn = 'Soil moisture deficit observed';
-    soilNoteHi = 'मिट्टी में नमी की कमी';
+  // 3. Weather Suitability (15%) - only when real weather telemetry exists
+  const wInput = contextData.weatherData || resolveUserScopedCache(uid, 'krishi_weather_cache') || null;
+  const temp = wInput?.current?.temp ?? wInput?.current?.temperature ?? wInput?.temperature ?? wInput?.temp ?? null;
+  const hum = wInput?.current?.humidity ?? wInput?.current?.relativeHumidity ?? wInput?.humidity ?? null;
+  if (typeof temp === 'number') {
+    let wScore = 92;
+    if (temp >= t.heat) wScore -= 30;
+    else if (temp > t.optMax) wScore -= 14;
+    else if (temp <= t.cold) wScore -= 28;
+    else if (temp < t.optMin) wScore -= 12;
+    if (typeof hum === 'number' && hum > Math.max(85, t.humMax + 8)) wScore -= 16;
+    wScore = Math.max(15, Math.min(100, wScore));
+    factors.weatherSuitability = { score: wScore, available: true, weight: DEFAULT_WEIGHTS.weatherSuitability, dataQuality: 'measured', details: `${temp}°C${hum !== null ? `, ${hum}% RH` : ''}`, detailsHi: `${temp}°C तापमान${hum !== null ? `, ${hum}% नमी` : ''}` };
+    factors.weather = factors.weatherSuitability;
+    sumWeights += DEFAULT_WEIGHTS.weatherSuitability;
+    weightedSum += wScore * DEFAULT_WEIGHTS.weatherSuitability;
+    availCount++;
+    reasons.push(wScore >= 75 ? `✓ Weather favorable for ${cropName || 'crop'}` : '⚠ Weather stress detected');
+    reasonsHi.push(wScore >= 75 ? '✓ मौसम फसल के अनुकूल है' : '⚠ मौसमी तनाव देखा गया');
+    dataSources.push({ name: 'Weather Suitability (15%)', nameHi: 'मौसम अनुकूलता (15%)', available: true });
   } else {
-    reasons.push('✓ Soil moisture is adequate');
-    reasonsHi.push('✓ मिट्टी में नमी की मात्रा पर्याप्त है');
+    factors.weatherSuitability = { score: null, available: false, weight: DEFAULT_WEIGHTS.weatherSuitability, dataQuality: 'unavailable', details: 'Weather telemetry unavailable', detailsHi: 'मौसम डेटा अनुपलब्ध' };
+    factors.weather = factors.weatherSuitability;
+    missingData.push('Live Weather Telemetry');
+    missingDataHi.push('स्थानीय मौसम डेटा');
+    dataSources.push({ name: 'Weather Suitability (15%)', nameHi: 'मौसम अनुकूलता (15%)', available: false });
   }
 
-  const soilWeight = 0.20;
-  factors.soilMoisture = {
-    score: moistureScore,
-    weight: soilWeight,
-    status: moistureScore >= 75 ? 'Adequate' : (moistureScore >= 55 ? 'Moderate' : 'Low Moisture'),
-    detail: `${soilNoteEn} (${fieldSoil})`
-  };
-  weightedScoreTotal += moistureScore * soilWeight;
-  availableWeightTotal += soilWeight;
-  dataSources.push({ name: 'Soil Moisture Telemetry', available: true, detail: `${moistureScore}% saturation` });
-
-  // Factor D: Irrigation Urgency
-  const irrigationMethod = targetField?.irrigationMethod || farm?.irrigationMethod || 'Drip Irrigation';
-  const irrigationScore = moistureScore >= 60 ? 88 : 62;
-  const irrigationWeight = 0.15;
-  factors.irrigation = {
-    score: irrigationScore,
-    weight: irrigationWeight,
-    status: irrigationScore >= 80 ? 'On Schedule' : 'Irrigation Required',
-    detail: `${irrigationMethod} • ${irrigationScore >= 80 ? 'Moisture reserve stable' : 'Watering recommended'}`
-  };
-  weightedScoreTotal += irrigationScore * irrigationWeight;
-  availableWeightTotal += irrigationWeight;
-  dataSources.push({ name: 'Irrigation System Log', available: true, detail: irrigationMethod });
-
-  // Factor E: Satellite NDVI / Vegetation Vigor
-  const ndviMean = monitoringData?.ndviMean ?? 0.74;
-  const ndviScore = Math.round(ndviMean * 100) + 15;
-  const ndviClamped = Math.max(40, Math.min(98, ndviScore));
-  const satelliteWeight = 0.15;
-  factors.farmMonitoring = {
-    score: ndviClamped,
-    weight: satelliteWeight,
-    status: ndviClamped >= 80 ? 'Vigorous Canopy' : 'Moderate Biomass',
-    detail: `Sentinel-2 NDVI: ${ndviMean.toFixed(2)}`
-  };
-  weightedScoreTotal += ndviClamped * satelliteWeight;
-  availableWeightTotal += satelliteWeight;
-  dataSources.push({ name: 'Sentinel-2 Satellite Telemetry', available: true, detail: `NDVI ${ndviMean.toFixed(2)}` });
-
-  // 3. Final Normalized Health Score
-  const rawCalculatedScore = availableWeightTotal > 0 ? Math.round(weightedScoreTotal / availableWeightTotal) : 80;
-  const healthScore = Math.max(15, Math.min(100, rawCalculatedScore));
-
-  // 4. Status determination
-  let status = 'Healthy';
-  let statusHi = 'स्वस्थ';
-  if (healthScore < 40) {
-    status = 'Critical';
-    statusHi = 'गंभीर';
-  } else if (healthScore < 60) {
-    status = 'At Risk';
-    statusHi = 'जोखिम में';
-  } else if (healthScore < 80) {
-    status = 'Attention Needed';
-    statusHi = 'ध्यान योग्य';
+  // 4. Vegetation & Satellite Indicators (20%) - NEVER fallback to 0.74!
+  const ndviMean = typeof targetField?.ndviMean === 'number'
+    ? targetField.ndviMean
+    : (monCache?.satelliteAvailable && typeof monCache?.ndviMean === 'number' ? monCache.ndviMean : null);
+  if (ndviMean !== null) {
+    const satScore = ndviMean >= 0.72
+      ? Math.round(84 + Math.min(14, (ndviMean - 0.72) * 70))
+      : Math.max(18, Math.round(ndviMean * 115));
+    factors.vegetationSatellite = { score: satScore, available: true, weight: DEFAULT_WEIGHTS.vegetationSatellite, dataQuality: 'measured', details: `NDVI ${ndviMean.toFixed(2)}`, detailsHi: `उपग्रह NDVI: ${ndviMean.toFixed(2)}` };
+    factors.farmMonitoring = factors.vegetationSatellite;
+    sumWeights += DEFAULT_WEIGHTS.vegetationSatellite;
+    weightedSum += satScore * DEFAULT_WEIGHTS.vegetationSatellite;
+    availCount++;
+    dataSources.push({ name: 'Satellite NDVI (20%)', nameHi: 'उपग्रह NDVI (20%)', available: true });
+  } else {
+    factors.vegetationSatellite = { score: null, available: false, weight: DEFAULT_WEIGHTS.vegetationSatellite, dataQuality: 'unavailable', details: 'Satellite pass unavailable', detailsHi: 'उपग्रह डेटा अनुपलब्ध' };
+    factors.farmMonitoring = factors.vegetationSatellite;
+    missingData.push('Satellite NDVI Scan');
+    missingDataHi.push('उपग्रह NDVI जांच');
+    dataSources.push({ name: 'Satellite NDVI (20%)', nameHi: 'उपग्रह NDVI (20%)', available: false });
   }
 
-  // 5. Confidence determination
-  const availableCount = dataSources.filter(d => d.available).length;
-  let confidence = 'High';
-  if (availableCount < 2) {
-    confidence = 'Low';
-  } else if (availableCount < 4) {
-    confidence = 'Medium';
+  // 5. Disease & Pest Assessment (15%) - strictly scoped per farmer & field/crop
+  const scans = resolveUserScopedCache(uid, 'krishi_recent_scans') || contextData.recentAnalyses || [];
+  const matchedScan = Array.isArray(scans)
+    ? scans.find(s => (actualFieldId && String(s.fieldId) === actualFieldId) || (cropName && s.cropName === cropName))
+    : null;
+  if (matchedScan) {
+    const sev = String(matchedScan.severity || '').toLowerCase();
+    let dScore = 72;
+    if (sev.includes('none') || sev.includes('healthy')) dScore = 92;
+    else if (sev === 'low') dScore = 78;
+    else if (sev === 'medium' || sev === 'moderate') dScore = 60;
+    else if (sev === 'high') dScore = 42;
+    else if (sev === 'critical') dScore = 25;
+    factors.diseasePest = { score: dScore, available: true, weight: DEFAULT_WEIGHTS.diseasePest, dataQuality: 'measured', details: matchedScan.detectedProblem || 'Scan verified', detailsHi: matchedScan.detectedProblemHi || 'पत्ती स्कैन सत्यापित' };
+    factors.cropCondition = factors.diseasePest;
+    factors.diseaseRisk = factors.diseasePest;
+    sumWeights += DEFAULT_WEIGHTS.diseasePest;
+    weightedSum += dScore * DEFAULT_WEIGHTS.diseasePest;
+    availCount++;
+    reasons.push(dScore >= 75 ? '✓ Leaf scan healthy' : `⚠ Detected: ${factors.diseasePest.details}`);
+    reasonsHi.push(dScore >= 75 ? '✓ हालिया पत्ती स्कैन स्वस्थ' : `⚠ रोग/कीट: ${factors.diseasePest.detailsHi}`);
+    dataSources.push({ name: 'Disease & Pest Scan (15%)', nameHi: 'रोग व कीट जांच (15%)', available: true });
+  } else {
+    factors.diseasePest = { score: null, available: false, weight: DEFAULT_WEIGHTS.diseasePest, dataQuality: 'unavailable', details: 'No leaf scan logged', detailsHi: 'पत्ती स्कैन दर्ज नहीं' };
+    factors.cropCondition = factors.diseasePest;
+    factors.diseaseRisk = factors.diseasePest;
+    missingData.push('Leaf Scan / Pest Check');
+    missingDataHi.push('पत्ती स्कैन / कीट जांच');
+    dataSources.push({ name: 'Disease & Pest Scan (15%)', nameHi: 'रोग व कीट जांच (15%)', available: false });
   }
+
+  // 6. Crop Growth Stage & Management (10%)
+  if (cropName && (targetField?.sowingDate || cropStage)) {
+    const gScore = targetField?.sowingDate ? 82 : 76;
+    factors.growthManagement = { score: gScore, available: true, weight: DEFAULT_WEIGHTS.growthManagement, dataQuality: targetField?.sowingDate ? 'measured' : 'partial', details: `${cropName} · ${cropStage || 'Active'}`, detailsHi: `${cropName} · ${cropStage || 'सक्रिय'}` };
+    factors.cropStage = factors.growthManagement;
+    sumWeights += DEFAULT_WEIGHTS.growthManagement;
+    weightedSum += gScore * DEFAULT_WEIGHTS.growthManagement;
+    availCount++;
+    dataSources.push({ name: 'Crop Growth & Stage (10%)', nameHi: 'फसल अवस्था (10%)', available: true });
+  } else {
+    factors.growthManagement = { score: null, available: false, weight: DEFAULT_WEIGHTS.growthManagement, dataQuality: 'unavailable', details: 'Crop/stage missing', detailsHi: 'फसल व अवस्था अनुपलब्ध' };
+    factors.cropStage = factors.growthManagement;
+    missingData.push('Sowing Date & Crop Stage');
+    missingDataHi.push('बुवाई तिथि व फसल अवस्था');
+    dataSources.push({ name: 'Crop Growth & Stage (10%)', nameHi: 'फसल अवस्था (10%)', available: false });
+  }
+
+  const hasMinimumData = Boolean(cropName) && sumWeights >= 0.35 && availCount >= 2;
+  const healthScore = hasMinimumData ? Math.max(10, Math.min(100, Math.round(weightedSum / sumWeights))) : null;
+  const assessmentStatus = !hasMinimumData ? 'insufficient_data' : (sumWeights >= 0.70 ? 'full' : 'preliminary');
+
+  let status = 'Insufficient Data';
+  let statusHi = 'पर्याप्त डेटा उपलब्ध नहीं है';
+  if (healthScore !== null) {
+    if (healthScore >= 80) { status = 'Healthy'; statusHi = 'स्वस्थ'; }
+    else if (healthScore >= 60) { status = 'Attention Needed'; statusHi = 'ध्यान योग्य'; }
+    else if (healthScore >= 40) { status = 'At Risk'; statusHi = 'जोखिम में'; }
+    else { status = 'Critical'; statusHi = 'गंभीर'; }
+  }
+
+  const confidenceScore = Math.round(sumWeights * 100);
+  const confidence = !hasMinimumData || sumWeights < 0.45 ? 'Low' : (sumWeights >= 0.75 ? 'High' : 'Medium');
 
   const now = new Date();
-  const calculatedAtTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const calculatedAtIso = now.toISOString();
-
   const finalResult = {
     hasField: true,
-    fieldId: actualFieldId,
+    insufficientData: !hasMinimumData,
+    assessmentStatus,
+    fieldId: actualFieldId || null,
     fieldName,
     location,
     areaAcres,
     soilType,
-    crop: cropName,
-    cropStage,
+    crop: cropName || null,
+    cropStage: cropStage || '',
     healthScore,
     status,
     statusHi,
     confidence,
-    calculatedAt: calculatedAtIso,
-    calculatedTime: calculatedAtTime,
+    confidenceScore,
+    weights: DEFAULT_WEIGHTS,
+    missingData,
+    missingDataHi,
+    calculatedAt: now.toISOString(),
+    calculatedTime: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     factors,
-    reasons: reasons.slice(0, 3),
-    reasonsHi: reasonsHi.slice(0, 3),
-    recommendations: healthScore < 80 ? [
-      {
-        priority: healthScore < 50 ? 'High' : 'Medium',
-        category: 'Field Action',
-        title: 'Maintain Regular Irrigation & Scouting',
-        titleHi: 'सिंचाई व खेत की नियमित निगरानी रखें',
-        description: 'Check moisture balance and inspect foliage for any signs of pest stress.',
-        timeline: 'Within 24-48 hours'
-      }
-    ] : [
-      {
-        priority: 'Normal',
-        category: 'Crop Nutrition',
-        title: 'Maintain Optimal Fertigation',
-        titleHi: 'संतुलित पोषण बनाए रखें',
-        description: 'Crop is in vigorous healthy condition. Continue scheduled nutrient cycle.',
-        timeline: 'Next 7 days'
-      }
-    ],
-    dataSources
+    reasons: reasons.length > 0 ? reasons.slice(0, 3) : [`Insufficient real telemetry (${missingData.slice(0, 2).join(', ')})`],
+    reasonsHi: reasonsHi.length > 0 ? reasonsHi.slice(0, 3) : [`पर्याप्त डेटा उपलब्ध नहीं है (${missingDataHi.slice(0, 2).join(', ')})`],
+    explanation: healthScore === null
+      ? 'Insufficient field measurements available. Add soil, moisture, weather, or crop scan details for a reliable score.'
+      : `${assessmentStatus === 'preliminary' ? 'Preliminary assessment: ' : ''}${cropName} scored ${healthScore}% (${status}).`,
+    explanationHi: healthScore === null
+      ? 'पर्याप्त डेटा उपलब्ध नहीं है। सटीक स्वास्थ्य प्रतिशत के लिए मिट्टी, नमी, मौसम या फसल स्कैन जोड़ें।'
+      : `${assessmentStatus === 'preliminary' ? 'प्रारंभिक आकलन: ' : ''}${cropName} का स्कोर ${healthScore}% (${statusHi}) है।`,
+    recommendations: [],
+    dataSources,
   };
 
-  // 6. Save snapshot & permanent history
-  safeSet('krishi_crop_health_cache', finalResult);
-  try {
-    const historyKey = `krishi_health_history_${actualFieldId}`;
-    const existingHistory = safeParse(historyKey) || [];
-    const newEntry = {
-      date: 'Today',
-      time: calculatedAtTime,
-      healthScore,
-      status,
-      confidence,
-      crop: cropName,
-      fieldName,
-      timestamp: calculatedAtIso
-    };
-    const updatedHistory = [newEntry, ...existingHistory.filter(h => h.date !== 'Today')].slice(0, 10);
-    safeSet(historyKey, updatedHistory);
-  } catch (_) {}
-
+  if (uid && actualFieldId) {
+    safeSet(`krishi_crop_health_cache_${uid}_${actualFieldId}`, finalResult);
+  }
   return finalResult;
 }
 
-/**
- * Fetch latest calculated crop health for a given field
- */
 export async function fetchLatestCropHealth(fieldId = 'default', contextData = {}) {
   try {
     const res = await api.get(`/crop-health/latest/${fieldId}`);
     if (res?.data?.success && res.data.data) {
-      safeSet('krishi_crop_health_cache', res.data.data);
+      const uid = contextData.userId || getCurrentUserId();
+      const fid = res.data.data.fieldId || fieldId;
+      if (uid && fid) safeSet(`krishi_crop_health_cache_${uid}_${fid}`, res.data.data);
       return res.data.data;
     }
   } catch (err) {
     console.warn('[cropHealthService] Remote fetch note:', err.message);
   }
 
-  // Fallback to local calculation engine with real data
   return calculateCropHealth(fieldId, contextData);
 }
 
-/**
- * Fetch multi-field crop health summaries
- */
 export async function fetchCropHealthSummary(userId) {
   const uid = userId || (typeof window !== 'undefined' ? (getCurrentUserId() || safeParse('fasal_user_session')?.user?.id || safeParse('krishi_user')?.id || safeParse('krishi_user')?._id) : null);
   const localFarms = typeof window !== 'undefined' ? getFarms(uid) : [];
   const isDemo = uid === 'usr_farmer_demo_01';
-  let backendSummaries = [];
 
   try {
     const res = await api.get('/crop-health/summary');
     if (res?.data?.success && Array.isArray(res.data.data)) {
-      backendSummaries = res.data.data;
+      const cleanBackend = res.data.data.filter(b => {
+        const n = (b.fieldName || b.name || '').toLowerCase();
+        if (n.includes('plot a') || n.includes('main wheat') || b.fieldId === 'field_demo_01' || b._id === 'field_demo_01') return false;
+        if (!isDemo && (b.fieldId === 'field_kipm_paddy_01' || b._id === 'field_kipm_paddy_01' || n.includes('kipm'))) return false;
+        return true;
+      });
+      if (cleanBackend.length > 0) {
+        return cleanBackend;
+      }
     }
   } catch (err) {
     console.warn('[cropHealthService] Summary fetch note:', err.message);
   }
 
-  // Synthesize multi-field summaries from user's registered mapped fields
-  const localSummaries = localFarms.map((f) => {
+  // Fallback offline calculation per user's own local farms only
+  return localFarms.map((f) => {
     const h = calculateCropHealth(f.id || f._id, { targetField: f, userId: uid });
     return {
       fieldId: f.id || f._id,
       fieldName: f.fieldName || f.name || 'Farm',
-      crop: f.crop || '',
-      cropStage: f.cropStage || 'Vegetative Stage',
+      crop: f.crop || h.crop || '',
+      cropStage: f.cropStage || h.cropStage || '',
       location: f.location || '',
       areaAcres: f.areaAcres || f.farmArea || 0,
-      soilType: f.soilType || 'Alluvial Soil',
+      soilType: f.soilType || '',
       healthScore: h.healthScore,
+      insufficientData: h.insufficientData,
+      assessmentStatus: h.assessmentStatus,
       status: h.status,
+      statusHi: h.statusHi,
       confidence: h.confidence,
-      calculatedAt: h.calculatedAt,
+      confidenceScore: h.confidenceScore,
+      lastUpdated: h.calculatedAt,
       reasons: h.reasons,
       reasonsHi: h.reasonsHi
     };
   });
-
-  const cleanBackend = backendSummaries.filter(b => {
-    const n = (b.fieldName || b.name || '').toLowerCase();
-    if (n.includes('plot a') || n.includes('main wheat') || b.fieldId === 'field_demo_01' || b._id === 'field_demo_01') return false;
-    if (!isDemo && (b.fieldId === 'field_kipm_paddy_01' || b._id === 'field_kipm_paddy_01' || n.includes('kipm'))) return false;
-    return true;
-  });
-
-  if (localSummaries.length > 0) {
-    const localIds = new Set(localSummaries.map(s => String(s.fieldId)));
-    const uniqueBackend = cleanBackend.filter(b => !localIds.has(String(b.fieldId || b.id || b._id)));
-    return [...localSummaries, ...uniqueBackend];
-  }
-
-  // If user is not demo and has no local farms, return empty array to keep clean onboarding dashboard
-  if (!isDemo && localFarms.length === 0) {
-    return [];
-  }
-
-  return cleanBackend;
 }
 
-/**
- * Fetch permanent time-series health history records
- */
 export async function fetchCropHealthHistory(fieldId = 'default', period = '30d') {
   try {
     const res = await api.get(`/crop-health/history/${fieldId}?period=${period}`);
@@ -543,34 +494,16 @@ export async function fetchCropHealthHistory(fieldId = 'default', period = '30d'
   } catch (err) {
     console.warn('[cropHealthService] History fetch note:', err.message);
   }
-
-  const historyKey = `krishi_health_history_${fieldId}`;
-  const stored = safeParse(historyKey);
-  if (Array.isArray(stored) && stored.length > 0) {
-    return stored;
-  }
-
-  if (fieldId === 'field_kipm_paddy_01') {
-    return [
-      { date: 'Today', time: '10:30 AM', healthScore: 88, status: 'Healthy', confidence: 'High', crop: 'Paddy', fieldName: 'Kipm paddy' },
-      { date: '7 days ago', time: '09:15 AM', healthScore: 84, status: 'Healthy', confidence: 'High', crop: 'Paddy', fieldName: 'Kipm paddy' },
-      { date: '14 days ago', time: '11:45 AM', healthScore: 80, status: 'Healthy', confidence: 'High', crop: 'Paddy', fieldName: 'Kipm paddy' },
-      { date: '1 month ago', time: '08:20 AM', healthScore: 76, status: 'Attention Needed', confidence: 'Medium', crop: 'Paddy', fieldName: 'Kipm paddy' },
-      { date: '3 months ago', time: '02:10 PM', healthScore: 45, status: 'At Risk', confidence: 'High', crop: 'Paddy', fieldName: 'Kipm paddy' },
-    ];
-  }
-
   return [];
 }
 
-/**
- * Trigger immediate recalculation of crop health
- */
 export async function recalculateCropHealth(fieldId = 'default', contextData = {}) {
   try {
     const res = await api.post(`/crop-health/recalculate/${fieldId}`);
     if (res?.data?.success && res.data.data) {
-      safeSet('krishi_crop_health_cache', res.data.data);
+      const uid = contextData.userId || getCurrentUserId();
+      const fid = res.data.data.fieldId || fieldId;
+      if (uid && fid) safeSet(`krishi_crop_health_cache_${uid}_${fid}`, res.data.data);
       return res.data.data;
     }
   } catch (err) {
@@ -579,4 +512,3 @@ export async function recalculateCropHealth(fieldId = 'default', contextData = {
 
   return calculateCropHealth(fieldId, contextData);
 }
-

@@ -137,7 +137,7 @@ export async function evaluateMappedFarmSatelliteStatus(farm, options = {}) {
   const lat = Number(farm.latitude || farm.center?.lat || 25.4358);
   const lng = Number(farm.longitude || farm.center?.lng || 81.8463);
   const polygon = farm.points || farm.boundary || [];
-  const declaredCrop = farm.crop || 'Paddy';
+  const declaredCrop = farm.crop || '';
   const existingHistory = Array.isArray(farm.cropHistory) ? farm.cropHistory : [];
   const existingCycle = farm.currentCycle || {};
 
@@ -267,7 +267,7 @@ export async function evaluateMappedFarmSatelliteStatus(farm, options = {}) {
   if (finalCondition === FIELD_CONDITIONS.EMPTY_FIELD) {
     // Confirmed Harvest / Empty Field: NO fake healthy crop!
     activeCrop = null;
-    previousCrop = previousCrop || declaredCrop || 'Paddy';
+    previousCrop = previousCrop || declaredCrop || null;
     healthScore = null; // No crop health for empty field
     healthStatus = 'Bare Soil / Post-Harvest Fallow';
     healthStatusHi = 'खाली खेत / कटाई पूर्ण';

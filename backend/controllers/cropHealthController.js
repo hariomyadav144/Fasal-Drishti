@@ -1,10 +1,12 @@
 const CropHealthRecord = require('../models/CropHealthRecord');
 const Field = require('../models/Field');
+const CropScan = require('../models/CropScan');
+const FieldMonitoringObservation = require('../models/FieldMonitoringObservation');
 const { calculateCropHealth } = require('../services/cropHealthEngine');
 const persistentStore = require('../utils/persistentStore');
-const { 
+const {
   isDbConnected,
-  getStatelessFields, 
+  getStatelessFields,
   getStatelessLatestHealthRecord,
   getStatelessHealthHistory
 } = require('../utils/statelessStore');
@@ -20,19 +22,50 @@ async function verifyFieldOwnership(farmerId, fieldId) {
       const field = await Field.findOne({
         _id: fieldId,
         $or: [{ farmerId }, { user: farmerId }]
-      });
-      if (field) return field.toObject ? field.toObject() : field;
+      }).lean();
+      if (field) return field;
     } catch (_) {}
   }
 
-  // Check persistent store
   const diskField = persistentStore.getFieldById(farmerId, fieldId);
   if (diskField) return diskField;
 
-  // Check stateless store
   const statelessFields = getStatelessFields(farmerId);
-  const matched = statelessFields.find(f => (f._id === fieldId || f.id === fieldId) && f.farmerId === farmerId);
+  const matched = statelessFields.find(f => (f._id === fieldId || f.id === fieldId) && String(f.farmerId) === String(farmerId));
   return matched || null;
+}
+
+/**
+ * Check if a cached CropHealthRecord is stale relative to field updates, scans, or observations
+ */
+async function isHealthSnapshotStale(record, field, farmerId, fieldId) {
+  if (!record || !record.calculatedAt) return true;
+  // Require new 6-factor model fields and matching farmer/field identity
+  if (!record.assessmentStatus || !record.factors?.soilHealth) return true;
+  if (fieldId && String(record.fieldId || '') !== String(fieldId)) return true;
+  if (farmerId && String(record.farmerId || '') !== String(farmerId)) return true;
+
+  const calcTime = new Date(record.calculatedAt).getTime();
+  // Refresh automatically every 30 minutes for live weather updates
+  if (Date.now() - calcTime > 30 * 60 * 1000) return true;
+
+  const fieldUpdated = field?.updatedAt ? new Date(field.updatedAt).getTime() : 0;
+  if (fieldUpdated > calcTime) return true;
+
+  if (field && String(field.crop || '').trim() !== String(record.crop || '').trim()) return true;
+
+  if (isDbConnected()) {
+    try {
+      const [latestScan, latestObs] = await Promise.all([
+        CropScan.findOne({ farmerId, fieldId }).sort({ createdAt: -1 }).select('createdAt').lean(),
+        FieldMonitoringObservation.findOne({ farmerId, fieldId }).sort({ observationDate: -1 }).select('observationDate').lean(),
+      ]);
+      if (latestScan?.createdAt && new Date(latestScan.createdAt).getTime() > calcTime) return true;
+      if (latestObs?.observationDate && new Date(latestObs.observationDate).getTime() > calcTime) return true;
+    } catch (_) {}
+  }
+
+  return false;
 }
 
 /**
@@ -47,9 +80,8 @@ const getLatestCropHealth = async (req, res) => {
     }
 
     let { fieldId } = req.params;
-
-    // Resolve field for default or unspecified request
     let targetField = null;
+
     if (fieldId === 'default' || !fieldId) {
       if (isDbConnected()) {
         try {
@@ -65,29 +97,32 @@ const getLatestCropHealth = async (req, res) => {
         targetField = statelessFields && statelessFields.length > 0 ? statelessFields[0] : null;
       }
 
-      // If farmer has no registered fields, return clean no-field response (do NOT inject Kipm paddy)
       if (!targetField) {
         return res.status(200).json({
           success: true,
           data: {
             hasField: false,
+            insufficientData: true,
+            assessmentStatus: 'insufficient_data',
             fieldId: null,
             fieldName: null,
             crop: null,
             healthScore: null,
-            status: null,
-            statusHi: 'डेटा अनुपलब्ध',
+            status: 'Insufficient Data',
+            statusHi: 'पर्याप्त डेटा उपलब्ध नहीं है',
             confidence: 'Low',
+            confidenceScore: 0,
+            missingData: ['Mapped Farm / Field', 'Crop Selection'],
+            missingDataHi: ['पंजीकृत खेत', 'फसल का चयन'],
             message: 'Insufficient data to calculate crop health. Add your first farm to begin.',
-            reasons: [],
-            reasonsHi: ['फसल स्वास्थ्य की गणना के लिए खेत जोड़ें।'],
+            reasons: ['Insufficient data: Add your first farm to begin crop health monitoring.'],
+            reasonsHi: ['पर्याप्त डेटा उपलब्ध नहीं है — फसल स्वास्थ्य की गणना के लिए अपना खेत जोड़ें।'],
             dataSources: []
           }
         });
       }
-      fieldId = targetField._id || targetField.id;
+      fieldId = String(targetField._id || targetField.id);
     } else {
-      // Specific fieldId requested: Strictly verify ownership
       targetField = await verifyFieldOwnership(farmerId, fieldId);
       if (!targetField) {
         return res.status(403).json({
@@ -106,9 +141,11 @@ const getLatestCropHealth = async (req, res) => {
       record = getStatelessLatestHealthRecord(fieldId, farmerId);
     }
 
-    // If no calculation snapshot exists yet, calculate dynamically using the verified field
-    if (!record) {
+    const stale = await isHealthSnapshotStale(record, targetField, farmerId, fieldId);
+    if (stale) {
       record = await calculateCropHealth({ farmerId, fieldId, fieldDoc: targetField });
+    } else {
+      record = { hasField: true, ...record };
     }
 
     return res.status(200).json({
@@ -137,7 +174,6 @@ const getCropHealthSummary = async (req, res) => {
     }
 
     let fields = [];
-
     if (isDbConnected()) {
       try {
         fields = await Field.find({ farmerId }).lean();
@@ -160,7 +196,6 @@ const getCropHealthSummary = async (req, res) => {
       return true;
     });
 
-    // Clean empty response if farmer has no registered fields
     if (!fields || fields.length === 0) {
       return res.status(200).json({
         success: true,
@@ -171,7 +206,7 @@ const getCropHealthSummary = async (req, res) => {
 
     const summaries = await Promise.all(
       fields.map(async (f) => {
-        const fieldId = f._id || f.id;
+        const fieldId = String(f._id || f.id);
         let latestRecord = null;
 
         if (isDbConnected()) {
@@ -182,7 +217,8 @@ const getCropHealthSummary = async (req, res) => {
           latestRecord = getStatelessLatestHealthRecord(fieldId, farmerId);
         }
 
-        if (!latestRecord) {
+        const stale = await isHealthSnapshotStale(latestRecord, f, farmerId, fieldId);
+        if (stale) {
           latestRecord = await calculateCropHealth({ farmerId, fieldId, fieldDoc: f });
         }
 
@@ -190,11 +226,15 @@ const getCropHealthSummary = async (req, res) => {
           fieldId,
           fieldName: f.fieldName || f.name || latestRecord?.fieldName || 'Farm',
           crop: f.crop || latestRecord?.crop || '',
-          cropStage: f.cropStage || latestRecord?.cropStage || 'Vegetative Stage',
+          cropStage: f.cropStage || latestRecord?.cropStage || '',
           healthScore: latestRecord?.healthScore !== undefined ? latestRecord.healthScore : null,
-          status: latestRecord?.status || 'Healthy',
-          statusHi: latestRecord?.statusHi || 'स्वस्थ',
-          confidence: latestRecord?.confidence || 'High',
+          insufficientData: Boolean(latestRecord?.insufficientData),
+          assessmentStatus: latestRecord?.assessmentStatus || 'insufficient_data',
+          status: latestRecord?.status || 'Insufficient Data',
+          statusHi: latestRecord?.statusHi || 'पर्याप्त डेटा उपलब्ध नहीं है',
+          confidence: latestRecord?.confidence || 'Low',
+          confidenceScore: latestRecord?.confidenceScore ?? 0,
+          missingData: latestRecord?.missingData || [],
           lastUpdated: latestRecord?.calculatedAt || new Date().toISOString()
         };
       })
@@ -227,8 +267,6 @@ const getCropHealthHistory = async (req, res) => {
     }
 
     const { fieldId } = req.params;
-
-    // Strict ownership verification
     const field = await verifyFieldOwnership(farmerId, fieldId);
     if (!field) {
       return res.status(403).json({
@@ -262,7 +300,6 @@ const getCropHealthHistory = async (req, res) => {
       calculatedAt: { $gte: cutoff }
     }).sort({ calculatedAt: 1 }).lean();
 
-    // If very few records exist, generate initial point so farmer immediately sees a chart
     if (records.length === 0) {
       const initial = await calculateCropHealth({ farmerId, fieldId, fieldDoc: field });
       records = [initial];
@@ -296,8 +333,8 @@ const recalculateCropHealth = async (req, res) => {
     }
 
     let { fieldId } = req.params;
-
     let targetField = null;
+
     if (fieldId === 'default' || !fieldId) {
       if (isDbConnected()) {
         targetField = await Field.findOne({ farmerId }).sort({ updatedAt: -1 }).lean();
@@ -312,7 +349,7 @@ const recalculateCropHealth = async (req, res) => {
           message: 'No farm registered. Please add a farm before calculating crop health.'
         });
       }
-      fieldId = targetField._id || targetField.id;
+      fieldId = String(targetField._id || targetField.id);
     } else {
       targetField = await verifyFieldOwnership(farmerId, fieldId);
       if (!targetField) {
@@ -323,7 +360,12 @@ const recalculateCropHealth = async (req, res) => {
       }
     }
 
-    const newSnapshot = await calculateCropHealth({ farmerId, fieldId, fieldDoc: targetField });
+    const newSnapshot = await calculateCropHealth({
+      farmerId,
+      fieldId,
+      fieldDoc: targetField,
+      telemetryOverrides: req.body?.telemetryOverrides || {},
+    });
 
     return res.status(201).json({
       success: true,

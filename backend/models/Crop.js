@@ -14,37 +14,16 @@ const cropSchema = new mongoose.Schema({
   cropName: {
     type: String,
     required: true,
-    enum: [
-      'Rice / Paddy',
-      'Wheat',
-      'Cotton',
-      'Tomato',
-      'Potato',
-      'Sugarcane',
-      'Maize / Corn',
-      'Soybean',
-      'Mustard',
-      'Onion',
-      'Chilli / Pepper',
-      'Groundnut'
-    ],
-    default: 'Tomato',
+    trim: true,
+    default: '',
   },
   variety: {
     type: String,
-    default: 'Abhinav Hybrid',
+    default: '',
   },
   cropStage: {
     type: String,
-    enum: [
-      'Sowing / Germination',
-      'Vegetative Stage',
-      'Flowering Stage',
-      'Fruit / Pod Formation',
-      'Maturity / Ripening',
-      'Harvesting'
-    ],
-    default: 'Flowering Stage',
+    default: 'Vegetative Stage',
   },
   plantingDate: {
     type: Date,
@@ -56,14 +35,14 @@ const cropSchema = new mongoose.Schema({
   },
   healthStatus: {
     type: String,
-    enum: ['Excellent', 'Good', 'Moderate', 'At Risk', 'Diseased'],
-    default: 'Good',
+    enum: ['Excellent', 'Good', 'Moderate', 'At Risk', 'Diseased', 'Insufficient Data'],
+    default: 'Insufficient Data',
   },
   healthScore: {
     type: Number,
     min: 0,
     max: 100,
-    default: 88,
+    default: null,
   },
   areaAllocated: {
     type: Number,

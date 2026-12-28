@@ -54,58 +54,58 @@ export default function CropHealthModal({
 
   if (!isOpen || !healthData) return null;
 
-  const score = healthData.healthScore ?? 87;
+  const hasScore = typeof healthData.healthScore === 'number';
+  const score = hasScore ? healthData.healthScore : null;
 
-  // Factor definitions mapped to icons and labels
+  // 6 Weighted Scientific Agronomic Factors (Sum = 100%)
   const factorItems = [
     {
-      key: 'cropCondition',
-      icon: Sprout,
-      labelEn: 'Crop Condition',
-      labelHi: 'फसल की स्थिति',
-      data: healthData.factors?.cropCondition,
-    },
-    {
-      key: 'soilMoisture',
-      icon: Droplets,
-      labelEn: 'Soil Moisture',
-      labelHi: 'मिट्टी में नमी',
-      data: healthData.factors?.soilMoisture,
-    },
-    {
-      key: 'weather',
-      icon: CloudSun,
-      labelEn: 'Weather & Climate',
-      labelHi: 'मौसम एवं जलवायु',
-      data: healthData.factors?.weather,
-    },
-    {
-      key: 'diseaseRisk',
-      icon: Bug,
-      labelEn: 'Disease Risk',
-      labelHi: 'रोग का जोखिम',
-      data: healthData.factors?.diseaseRisk,
-    },
-    {
-      key: 'irrigation',
-      icon: ShowerHead,
-      labelEn: 'Irrigation Status',
-      labelHi: 'सिंचाई की स्थिति',
-      data: healthData.factors?.irrigation,
-    },
-    {
-      key: 'nutrients',
+      key: 'soilHealth',
       icon: Wheat,
-      labelEn: 'Nutrient Condition',
-      labelHi: 'पोषक तत्व स्थिति',
-      data: healthData.factors?.nutrients,
+      weightLabel: '20%',
+      labelEn: 'Soil Health',
+      labelHi: 'मृदा स्वास्थ्य',
+      data: healthData.factors?.soilHealth || healthData.factors?.nutrients,
     },
     {
-      key: 'farmMonitoring',
+      key: 'waterMoisture',
+      icon: Droplets,
+      weightLabel: '20%',
+      labelEn: 'Water & Soil Moisture',
+      labelHi: 'जल एवं मिट्टी नमी',
+      data: healthData.factors?.waterMoisture || healthData.factors?.soilMoisture,
+    },
+    {
+      key: 'weatherSuitability',
+      icon: CloudSun,
+      weightLabel: '15%',
+      labelEn: 'Weather Suitability',
+      labelHi: 'मौसम अनुकूलता',
+      data: healthData.factors?.weatherSuitability || healthData.factors?.weather,
+    },
+    {
+      key: 'vegetationSatellite',
       icon: Satellite,
-      labelEn: 'Satellite Telemetry',
-      labelHi: 'उपग्रह आधारित सूचकांक',
-      data: healthData.factors?.farmMonitoring,
+      weightLabel: '20%',
+      labelEn: 'Vegetation & Satellite',
+      labelHi: 'उपग्रह NDVI सूचकांक',
+      data: healthData.factors?.vegetationSatellite || healthData.factors?.farmMonitoring,
+    },
+    {
+      key: 'diseasePest',
+      icon: Bug,
+      weightLabel: '15%',
+      labelEn: 'Disease & Pest',
+      labelHi: 'रोग एवं कीट आकलन',
+      data: healthData.factors?.diseasePest || healthData.factors?.cropCondition,
+    },
+    {
+      key: 'growthManagement',
+      icon: Sprout,
+      weightLabel: '10%',
+      labelEn: 'Crop Growth & Management',
+      labelHi: 'फसल अवस्था एवं प्रबंधन',
+      data: healthData.factors?.growthManagement || healthData.factors?.cropStage,
     },
   ];
 
@@ -133,7 +133,7 @@ export default function CropHealthModal({
               🌱 Deep Agronomic Diagnostic
             </span>
             <h2 className="text-base sm:text-lg font-black text-slate-900 mt-1">
-              {healthData.fieldName && !healthData.fieldName.toLowerCase().includes('plot a') ? healthData.fieldName : (lang === 'hi' ? 'मेरा खेत' : 'My Farm')} • {['paddy', 'rice', 'धान', 'चावल'].includes(String(healthData?.crop).toLowerCase().trim()) ? 'धान / Paddy' : (healthData.crop || 'धान / Paddy')}
+              {healthData.fieldName && !healthData.fieldName.toLowerCase().includes('plot a') ? healthData.fieldName : (lang === 'hi' ? 'मेरा खेत' : 'My Farm')} • {healthData?.crop ? (['paddy', 'rice', 'धान', 'चावल'].includes(String(healthData.crop).toLowerCase().trim()) ? 'धान / Paddy' : healthData.crop) : (lang === 'hi' ? 'फसल चयनित नहीं' : 'Crop Not Set')}
             </h2>
           </div>
           <button
@@ -151,12 +151,12 @@ export default function CropHealthModal({
           {/* 1. Top Hero Snapshot */}
           <div className="bg-slate-50 p-5 rounded-3xl border border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-5">
             <div className="flex items-center gap-4">
-              <div className="w-20 h-20 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col items-center justify-center">
-                <span className="text-2xl font-black text-slate-900 leading-none">{score}%</span>
-                <span className={`text-[10px] font-extrabold uppercase mt-1 px-2 py-0.5 rounded-full ${
-                  score >= 80 ? 'bg-emerald-100 text-emerald-800' : (score >= 60 ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800')
+              <div className="w-24 h-20 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col items-center justify-center px-2 text-center">
+                <span className="text-2xl font-black text-slate-900 leading-none">{hasScore ? `${score}%` : '—'}</span>
+                <span className={`text-[9px] font-extrabold uppercase mt-1 px-2 py-0.5 rounded-full leading-tight ${
+                  !hasScore ? 'bg-slate-100 text-slate-700' : (score >= 80 ? 'bg-emerald-100 text-emerald-800' : (score >= 60 ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800'))
                 }`}>
-                  {lang === 'hi' ? healthData.statusHi : healthData.status}
+                  {lang === 'hi' ? (healthData.statusHi || 'पर्याप्त डेटा उपलब्ध नहीं है') : (healthData.status || 'Insufficient Data')}
                 </span>
               </div>
               <div>
@@ -219,6 +219,7 @@ export default function CropHealthModal({
                         </span>
                         <span className="text-xs font-bold text-slate-800">
                           {lang === 'hi' ? factor.labelHi : factor.labelEn}
+                          {factor.weightLabel ? <span className="ml-1 text-[10px] font-semibold text-slate-400">({factor.weightLabel})</span> : null}
                         </span>
                       </div>
 
@@ -375,7 +376,7 @@ export default function CropHealthModal({
                       ? (lang === 'hi' ? 'खाली खेत (कटाई पूर्ण)' : 'EMPTY FIELD (HARVEST CONFIRMED)')
                       : (healthData.fieldCondition === 'harvest_suspected' 
                         ? (lang === 'hi' ? 'कटाई संभावित (पुष्टि प्रतीक्षित)' : 'HARVEST SUSPECTED')
-                        : (lang === 'hi' ? `सक्रिय फसल: ${healthData.crop || 'धान'}` : `ACTIVE CROP: ${healthData.crop || 'PADDY'}`))}
+                        : (lang === 'hi' ? `सक्रिय फसल: ${healthData.crop || 'चयनित नहीं'}` : `ACTIVE CROP: ${healthData.crop || 'NOT SET'}`))}
                   </strong>
                 </div>
                 <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300">
@@ -386,7 +387,7 @@ export default function CropHealthModal({
               <div className="grid grid-cols-2 gap-2 text-[11px] pt-1 border-t border-slate-200/60">
                 <div>
                   <span className="text-slate-500 font-semibold block">{lang === 'hi' ? 'पिछली फसल:' : 'Previous Crop:'}</span>
-                  <strong className="text-slate-800">{healthData.previousCrop || (healthData.crop ? healthData.crop : 'धान (Paddy)')}</strong>
+                  <strong className="text-slate-800">{healthData.previousCrop || healthData.crop || '—'}</strong>
                 </div>
                 <div>
                   <span className="text-slate-500 font-semibold block">{lang === 'hi' ? 'अंतिम उपग्रह पास:' : 'Last Observation:'}</span>

@@ -90,26 +90,27 @@ const fieldSchema = new mongoose.Schema({
   },
   crop: {
     type: String,
-    default: 'Wheat',
+    default: '',
     trim: true,
   },
   cropVariety: {
     type: String,
-    default: 'Standard Certified Variety',
+    default: '',
     trim: true,
   },
   season: {
     type: String,
-    default: 'Rabi',
+    default: '',
     trim: true,
   },
   sowingDate: {
     type: Date,
-    default: () => new Date(Date.now() - 35 * 24 * 60 * 60 * 1000), // ~35 days ago
+    default: null,
   },
   cropStage: {
     type: String,
     enum: [
+      '',
       'Sowing / Germination',
       'Tillering Stage',
       'Vegetative Stage',
@@ -118,7 +119,7 @@ const fieldSchema = new mongoose.Schema({
       'Maturity / Ripening',
       'Harvesting'
     ],
-    default: 'Vegetative Stage',
+    default: '',
   },
   farmerName: {
     type: String,
@@ -127,21 +128,21 @@ const fieldSchema = new mongoose.Schema({
   },
   soilType: {
     type: String,
-    default: 'Black Soil / Regur',
+    default: '',
     trim: true,
   },
   irrigationMethod: {
     type: String,
-    enum: ['Drip Irrigation', 'Sprinkler System', 'Flood / Canal', 'Tube Well', 'Rainfed'],
-    default: 'Drip Irrigation',
+    enum: ['', 'Drip Irrigation', 'Sprinkler System', 'Flood / Canal', 'Tube Well', 'Rainfed'],
+    default: '',
   },
   previousFertilizerHistory: {
     type: String,
-    default: 'Basal application of DAP (50kg/acre) + Urea (25kg/acre) at sowing',
+    default: '',
   },
   previousPesticideHistory: {
     type: String,
-    default: 'Preventive Neem oil spray (5ml/L) on Day 20',
+    default: '',
   },
   notes: {
     type: String,

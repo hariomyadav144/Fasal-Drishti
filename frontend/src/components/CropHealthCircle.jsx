@@ -55,12 +55,12 @@ export default function CropHealthCircle({
 
   const isEmptyField = fieldCondition === 'empty_field' || fieldCondition === 'fallow_bare_land';
   const isHarvestSuspected = fieldCondition === 'harvest_suspected';
-  const isDataUnavailable = fieldCondition === 'insufficient_data';
+  const isDataUnavailable = fieldCondition === 'insufficient_data' || Boolean(healthData?.insufficientData);
   const isUnknownCrop = fieldCondition === 'unknown_crop';
   const isActiveCrop = !isEmptyField && !isHarvestSuspected && !isDataUnavailable && !isUnknownCrop;
 
   const hasValidScore = healthData && typeof healthData.healthScore === 'number' && !isEmptyField && !isDataUnavailable && !isUnknownCrop;
-  const targetScore = hasValidScore ? healthData.healthScore : (isActiveCrop && hasMappedFarm ? 87 : 0);
+  const targetScore = hasValidScore ? healthData.healthScore : 0;
 
   // Smooth number count-up animation on score change
   useEffect(() => {
@@ -98,9 +98,9 @@ export default function CropHealthCircle({
     cleanFieldsSummary = localFarms.map(f => ({
       fieldId: f.id || f._id,
       fieldName: f.fieldName || f.name || 'Farm',
-      crop: f.crop || 'Paddy',
+      crop: f.crop || '',
       fieldCondition: f.fieldCondition || 'active_crop',
-      healthScore: f.fieldCondition === 'empty_field' ? null : (targetScore || 87)
+      healthScore: typeof f.healthScore === 'number' ? f.healthScore : null
     }));
   }
 
@@ -135,27 +135,26 @@ export default function CropHealthCircle({
     (currentFarm ? [currentFarm.village, currentFarm.district, currentFarm.state].filter(Boolean).join(', ') : '') || 
     'Prayagraj, Uttar Pradesh';
 
-  // Derived crop name and stage
-  const rawCrop = currentFarm?.crop || healthData?.crop || 'Paddy';
-  const previousCrop = healthData?.previousCrop || currentFarm?.previousCrop || 'Paddy';
-  const isPaddy = ['paddy', 'rice', 'धान', 'चावल'].includes(String(rawCrop).toLowerCase().trim()) ||
-                  (currentFarm?.name || currentFarm?.fieldName || '').toLowerCase().includes('paddy') ||
-                  (healthData?.fieldName || '').toLowerCase().includes('paddy');
-  const displayCrop = isPaddy ? 'धान / Paddy' : (tCrop(rawCrop) || rawCrop);
+  // Derived crop name and stage strictly from active verified records (never invent Paddy)
+  const rawCrop = healthData?.crop || currentFarm?.crop || '';
+  const previousCrop = healthData?.previousCrop || currentFarm?.previousCrop || '';
+  const isPaddy = Boolean(rawCrop) && ['paddy', 'rice', 'धान', 'चावल'].includes(String(rawCrop).toLowerCase().trim());
+  const displayCrop = !rawCrop
+    ? (lang === 'hi' ? 'फसल चयनित नहीं' : 'Crop Not Set')
+    : (isPaddy ? 'धान / Paddy' : (tCrop(rawCrop) || rawCrop));
   const displayStage = currentFarm?.cropStage || healthData?.cropStage || 'Vegetative Stage';
 
-  // Format observation date
   const formatObsDate = (dateStr) => {
-    if (!dateStr) return lang === 'hi' ? 'अभी अपडेट' : 'Just now';
+    if (!dateStr) return lang === 'hi' ? 'अंतिम तिथि अनुपलब्ध' : 'Not updated yet';
     try {
       const d = new Date(dateStr);
-      return d.toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-US', { day: 'numeric', month: 'short' });
+      return d.toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
     } catch (_) {
-      return lang === 'hi' ? 'आज' : 'Today';
+      return lang === 'hi' ? 'अंतिम तिथि अनुपलब्ध' : 'Not updated yet';
     }
   };
 
-  const lastObsFormatted = formatObsDate(healthData?.lastObservationDate || currentFarm?.lastObservationDate);
+  const lastObsFormatted = formatObsDate(healthData?.lastUpdated || healthData?.calculatedAt || healthData?.lastObservationDate || currentFarm?.lastObservationDate);
 
   // Circular gauge dimensions
   const size = 140;
@@ -310,7 +309,7 @@ export default function CropHealthCircle({
             >
               {cleanFieldsSummary.map((f) => (
                 <option key={f.fieldId} value={f.fieldId}>
-                  {f.fieldName} ({f.fieldCondition === 'empty_field' ? 'खाली' : `${f.healthScore || targetScore}%`})
+                  {f.fieldName} ({f.fieldCondition === 'empty_field' ? 'खाली' : (typeof f.healthScore === 'number' ? `${f.healthScore}%` : (lang === 'hi' ? 'डेटा कम' : 'N/A'))})
                 </option>
               ))}
             </select>
@@ -404,14 +403,14 @@ export default function CropHealthCircle({
                 </>
               ) : isDataUnavailable ? (
                 <>
-                  <span className="text-2xl font-black tracking-tight text-slate-500 leading-none">
-                    ☁️
+                  <span className="text-xl font-black tracking-tight text-slate-600 leading-none">
+                    —%
                   </span>
-                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border border-slate-300 bg-slate-100 text-slate-700 mt-1 shadow-2xs">
-                    {lang === 'hi' ? 'बादल आवरण' : 'Cloud Cover'}
+                  <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border border-amber-300 bg-amber-50 text-amber-900 mt-1 shadow-2xs leading-tight">
+                    {lang === 'hi' ? 'डेटा अपर्याप्त' : 'Insufficient'}
                   </span>
-                  <span className="text-[9px] text-slate-500 font-bold mt-1">
-                    {lang === 'hi' ? 'डेटा लंबित' : 'Pending'}
+                  <span className="text-[8.5px] text-slate-500 font-bold mt-1">
+                    {lang === 'hi' ? 'जानकारी जोड़ें' : 'Add Data'}
                   </span>
                 </>
               ) : isUnknownCrop ? (
@@ -429,10 +428,20 @@ export default function CropHealthCircle({
               ) : (
                 <>
                   <span className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 leading-none">
-                    {hasValidScore ? `${animatedScore}%` : '87%'}
+                    {hasValidScore ? `${animatedScore}%` : '—'}
                   </span>
-                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border border-emerald-300 bg-emerald-100 text-emerald-900 mt-1.5 shadow-2xs">
-                    {lang === 'hi' ? 'स्वस्थ' : 'Healthy'}
+                  <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border mt-1.5 shadow-2xs ${
+                    !hasValidScore
+                      ? 'border-slate-300 bg-slate-100 text-slate-700'
+                      : (targetScore >= 80
+                        ? 'border-emerald-300 bg-emerald-100 text-emerald-900'
+                        : (targetScore >= 60
+                          ? 'border-amber-300 bg-amber-100 text-amber-900'
+                          : 'border-red-300 bg-red-100 text-red-900'))
+                  }`}>
+                    {hasValidScore
+                      ? (lang === 'hi' ? (healthData?.statusHi || 'आकलित') : (healthData?.status || 'Assessed'))
+                      : (lang === 'hi' ? 'पर्याप्त डेटा उपलब्ध नहीं है' : 'Insufficient Data')}
                   </span>
                   <span className="text-[9px] text-emerald-700 font-bold mt-1 group-hover:underline flex items-center gap-0.5">
                     <span>{lang === 'hi' ? 'विस्तृत जानकारी' : 'Tap details'}</span>
@@ -447,20 +456,54 @@ export default function CropHealthCircle({
         {/* 3. Diagnostics & Real Contributing Factors */}
         <div className="flex-1 min-w-0 w-full space-y-2.5">
           
-          {/* Metadata Badges: Confidence & Real Satellite Pass */}
+          {/* Metadata Badges: Assessment Stage, Confidence & Last Updated */}
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700">
             <div className="flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-xl border border-slate-200/70 shadow-2xs">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span className="text-[11px] text-slate-500">{t('dashboard.confidence', 'विश्वसनीयता:')}</span>
-              <strong className="text-slate-900 text-[11px] font-bold">{confidenceLabel}</strong>
+              <strong className="text-slate-900 text-[11px] font-bold">
+                {confidenceLabel}{typeof healthData?.confidenceScore === 'number' ? ` (${healthData.confidenceScore}%)` : ''}
+              </strong>
             </div>
 
             <div className="flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-xl border border-slate-200/70 shadow-2xs">
-              <Satellite className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-              <span className="text-[11px] text-slate-500">{lang === 'hi' ? 'उपग्रह पास:' : 'Pass:'}</span>
+              <Clock className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+              <span className="text-[11px] text-slate-500">{lang === 'hi' ? 'अपडेट:' : 'Updated:'}</span>
               <strong className="text-slate-900 text-[11px] font-bold">{lastObsFormatted}</strong>
             </div>
+
+            {healthData?.assessmentStatus && (
+              <span className={`text-[10px] font-black px-2 py-0.5 rounded-lg border ${
+                healthData.assessmentStatus === 'full'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : (healthData.assessmentStatus === 'preliminary'
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : 'bg-slate-100 text-slate-700 border-slate-300')
+              }`}>
+                {healthData.assessmentStatus === 'full'
+                  ? (lang === 'hi' ? 'पूर्ण आकलन' : 'Full Assessment')
+                  : (healthData.assessmentStatus === 'preliminary'
+                    ? (lang === 'hi' ? 'प्रारंभिक आकलन' : 'Preliminary')
+                    : (lang === 'hi' ? 'पर्याप्त डेटा उपलब्ध नहीं है' : 'Insufficient Data'))}
+              </span>
+            )}
           </div>
+
+          {Array.isArray(healthData?.missingData) && healthData.missingData.length > 0 && (
+            <div className="text-[11px] font-semibold text-amber-900 bg-amber-50/90 border border-amber-200 px-3 py-2 rounded-xl">
+              {lang === 'hi' ? 'अनुपलब्ध जानकारी: ' : 'Missing information: '}
+              <span className="font-bold">
+                {(lang === 'hi' && Array.isArray(healthData?.missingDataHi) && healthData.missingDataHi.length > 0
+                  ? healthData.missingDataHi
+                  : healthData.missingData).join(', ')}
+              </span>
+              {isDataUnavailable && (
+                <span className="block text-[10px] text-amber-800 mt-0.5">
+                  {lang === 'hi' ? 'सटीक स्कोर के लिए खेत प्रोफ़ाइल, सिंचाई या फसल स्कैन पूरा करें।' : 'Complete field profile, moisture, or crop scan for an accurate score.'}
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Primary Contributing Factors / Satellite Reasons */}
           <div>

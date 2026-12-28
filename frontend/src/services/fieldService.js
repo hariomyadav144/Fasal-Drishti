@@ -162,14 +162,13 @@ export function purgeLegacyMockStorage() {
       }
     } catch (_) {}
 
-    // Purge crop health cache if it holds Plot A or Wheat
+    // Purge crop health cache ONLY if it holds obsolete hardcoded Plot A mock demo
     try {
       const rawHealth = localStorage.getItem('krishi_crop_health_cache');
       if (rawHealth) {
         const parsed = JSON.parse(rawHealth);
         const name = (parsed?.fieldName || '').toLowerCase();
-        const crop = (parsed?.crop || '').toLowerCase();
-        if (name.includes('plot a') || crop.includes('wheat') || parsed?.fieldId === 'field_demo_01') {
+        if (name.includes('plot a') || parsed?.fieldId === 'field_demo_01') {
           localStorage.removeItem('krishi_crop_health_cache');
         }
       }
@@ -507,16 +506,16 @@ export async function saveFarm(farmPayload, createNew = false, userId) {
     boundary: points,
     points,
     cornersCount: points.length,
-    crop: farmPayload.crop || existingRecord?.crop || 'Paddy',
+    crop: farmPayload.crop !== undefined ? farmPayload.crop : (existingRecord?.crop || ''),
     cropStage: farmPayload.cropStage || existingRecord?.cropStage || 'Vegetative Stage',
     fieldCondition: farmPayload.fieldCondition || existingRecord?.fieldCondition || 'active_crop',
     fieldStatus: farmPayload.fieldStatus || existingRecord?.fieldStatus || 'active_crop',
-    activeCrop: farmPayload.activeCrop !== undefined ? farmPayload.activeCrop : (existingRecord?.activeCrop !== undefined ? existingRecord.activeCrop : (farmPayload.crop || 'Paddy')),
+    activeCrop: farmPayload.activeCrop !== undefined ? farmPayload.activeCrop : (existingRecord?.activeCrop !== undefined ? existingRecord.activeCrop : (farmPayload.crop || '')),
     previousCrop: farmPayload.previousCrop || existingRecord?.previousCrop || null,
     cropHistory: Array.isArray(farmPayload.cropHistory) ? farmPayload.cropHistory : (Array.isArray(existingRecord?.cropHistory) ? existingRecord.cropHistory : []),
     currentCycle: farmPayload.currentCycle || existingRecord?.currentCycle || {
       fieldCondition: farmPayload.fieldCondition || 'active_crop',
-      activeCrop: farmPayload.crop || 'Paddy',
+      activeCrop: farmPayload.crop || '',
       sowingDate: farmPayload.sowingDate || new Date().toISOString()
     },
     lastObservationDate: farmPayload.lastObservationDate || existingRecord?.lastObservationDate || null,

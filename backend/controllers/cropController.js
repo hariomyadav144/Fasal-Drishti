@@ -34,6 +34,8 @@ const addCrop = async (req, res) => {
       farm = await Farm.create({ farmerId: req.user._id, farmName: 'Primary Farm' });
     }
 
+    await Crop.updateMany({ farmerId: req.user._id }, { isCurrent: false });
+
     const crop = await Crop.create({
       farmId: farm._id,
       farmerId: req.user._id,
@@ -42,8 +44,8 @@ const addCrop = async (req, res) => {
       cropStage: cropStage || 'Vegetative Stage',
       areaAllocated: Number(areaAllocated) || 1.0,
       plantingDate: plantingDate || new Date(),
-      healthStatus: 'Good',
-      healthScore: 90,
+      healthStatus: 'Insufficient Data',
+      healthScore: null,
       notes: notes || '',
       isCurrent: true,
     });

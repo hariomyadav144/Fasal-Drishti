@@ -34,10 +34,10 @@ export default function FieldMappingPage({ setActiveTab }) {
   const [boundaryPoints, setBoundaryPoints] = useState(() => []);
   const [selectedCrop, setSelectedCrop] = useState(() => {
     try {
-      const active = getActiveFarm();
-      return active?.crop || 'Paddy';
+      const active = getActiveFarm(uid);
+      return active?.crop || '';
     } catch (_) {
-      return 'Paddy';
+      return '';
     }
   });
   
@@ -120,7 +120,7 @@ export default function FieldMappingPage({ setActiveTab }) {
     setMappingMode('new');
     setEditingField(null);
     setBoundaryPoints([]); // Section 33: CRITICAL NEW-FARM BUG FIX: _points = []
-    setSelectedCrop(activeField?.crop || 'Paddy');
+    setSelectedCrop(activeField?.crop || '');
     setIsDemoLocationState(false);
     window.scrollTo({ top: 100, behavior: 'smooth' });
   }, []);

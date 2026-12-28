@@ -3,7 +3,9 @@ const mongoose = require('mongoose');
 const factorScoreSchema = new mongoose.Schema({
   score: { type: Number, default: null }, // 0 to 100, or null if unavailable
   available: { type: Boolean, default: false },
-  weight: { type: Number, default: 0 }, // effective normalized weight applied
+  weight: { type: Number, default: 0 }, // configured scientific weight (0..1)
+  appliedWeight: { type: Number, default: 0 }, // normalized weight over available factors
+  dataQuality: { type: String, enum: ['measured', 'partial', 'unavailable'], default: 'unavailable' },
   details: { type: String, default: '' },
   detailsHi: { type: String, default: '' },
   dataSource: { type: String, default: '' }
@@ -22,7 +24,7 @@ const recommendationItemSchema = new mongoose.Schema({
   },
   category: {
     type: String,
-    enum: ['Disease', 'Moisture', 'Weather', 'Nutrient', 'Irrigation', 'General'],
+    enum: ['Disease', 'Moisture', 'Weather', 'Nutrient', 'Irrigation', 'Soil', 'General'],
     default: 'General'
   }
 }, { _id: false });
@@ -55,39 +57,62 @@ const cropHealthRecordSchema = new mongoose.Schema({
   },
   crop: {
     type: String,
-    required: true,
+    default: '',
     trim: true,
   },
   cropStage: {
     type: String,
-    default: 'Vegetative Stage',
+    default: '',
   },
   healthScore: {
     type: Number,
-    required: true,
+    default: null,
     min: 0,
     max: 100,
   },
+  insufficientData: {
+    type: Boolean,
+    default: false,
+  },
+  assessmentStatus: {
+    type: String,
+    enum: ['preliminary', 'full', 'insufficient_data'],
+    default: 'preliminary',
+  },
   status: {
     type: String,
-    enum: ['Healthy', 'Attention Needed', 'At Risk', 'Critical'],
+    enum: ['Healthy', 'Attention Needed', 'At Risk', 'Critical', 'Insufficient Data'],
     required: true,
   },
   statusHi: {
     type: String,
-    default: 'स्वस्थ',
+    default: 'पर्याप्त डेटा उपलब्ध नहीं है',
   },
   confidence: {
     type: String,
     enum: ['High', 'Medium', 'Low'],
     required: true,
-    default: 'Medium',
+    default: 'Low',
   },
   confidenceScore: {
     type: Number,
-    default: 80, // % of reliable data weights available
+    default: 0,
   },
+  weights: {
+    type: mongoose.Schema.Types.Mixed,
+    default: {},
+  },
+  missingData: [{ type: String }],
+  missingDataHi: [{ type: String }],
   factors: {
+    // 6-factor scientific weighted model
+    soilHealth: factorScoreSchema,
+    waterMoisture: factorScoreSchema,
+    weatherSuitability: factorScoreSchema,
+    vegetationSatellite: factorScoreSchema,
+    diseasePest: factorScoreSchema,
+    growthManagement: factorScoreSchema,
+    // Compatibility aliases
     cropCondition: factorScoreSchema,
     soilMoisture: factorScoreSchema,
     weather: factorScoreSchema,
@@ -118,9 +143,7 @@ const cropHealthRecordSchema = new mongoose.Schema({
   timestamps: true,
 });
 
-// Explicit compound indexes for fast time-series queries
-cropHealthRecordSchema.index({ fieldId: 1, calculatedAt: -1 });
+// Compound index for fast latest query per field and farmer
 cropHealthRecordSchema.index({ farmerId: 1, fieldId: 1, calculatedAt: -1 });
-cropHealthRecordSchema.index({ farmerId: 1, calculatedAt: -1 });
 
 module.exports = mongoose.model('CropHealthRecord', cropHealthRecordSchema);

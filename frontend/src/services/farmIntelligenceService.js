@@ -36,7 +36,7 @@ export function assembleClientFarmContext(fieldId = 'default', overrides = {}) {
   }
 
   const hasFarm = Boolean(targetField || (farm && farm.farmName));
-  const crop = overrides.crop || targetField?.crop || currentCrop?.cropName || farm?.crop || (hasFarm ? 'Paddy' : 'General Crop');
+  const crop = overrides.crop || targetField?.crop || currentCrop?.cropName || farm?.crop || '';
   const cropStage = overrides.cropStage || targetField?.cropStage || currentCrop?.cropStage || (hasFarm ? 'Vegetative' : 'N/A');
   const fieldName = targetField?.fieldName || targetField?.name || farm?.farmName || (hasFarm ? 'Farm Parcel' : 'No Field Mapped Yet');
   const areaAcres = targetField?.areaAcres || farm?.farmSize || (hasFarm ? 1.0 : 0);
@@ -93,9 +93,9 @@ export function assembleClientFarmContext(fieldId = 'default', overrides = {}) {
       confidence: latestScan.confidence || 92,
       imageUrl: latestScan.imageUrl
     } : null,
-    satelliteNdvi: monitoringObs?.satelliteData?.ndviMean || 0.76,
-    healthScore: 88,
-    healthStatus: 'Healthy'
+    satelliteNdvi: monitoringObs?.satelliteData?.available ? monitoringObs?.satelliteData?.ndviMean : null,
+    healthScore: null,
+    healthStatus: 'Dynamic'
   };
 }
 

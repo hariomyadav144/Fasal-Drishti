@@ -9,6 +9,7 @@ const Recommendation = require('../models/Recommendation');
 const Alert = require('../models/Alert');
 const persistentStore = require('../utils/persistentStore');
 const { runFieldMonitoringPipeline } = require('../services/fieldMonitoringService');
+const { calculateCropHealth } = require('../services/cropHealthEngine');
 const { 
   isDbConnected, 
   getStatelessDashboard,
@@ -221,10 +222,11 @@ const getFarmerDashboard = async (req, res) => {
       });
     }
 
-    const [profile, farm, crops, currentCrop, pendingTasks, recentAnalyses, recentRecommendations, unreadAlerts] = await Promise.all([
+    const [profile, farm, fields, crops, currentCropDoc, pendingTasks, recentAnalyses, recentRecommendations, unreadAlerts] = await Promise.all([
       FarmerProfile.findOne({ userId }),
       Farm.findOne({ farmerId: userId }),
-      Crop.find({ farmerId: userId }),
+      Field.find({ farmerId: userId }).sort({ updatedAt: -1 }),
+      Crop.find({ farmerId: userId }).sort({ isCurrent: -1, createdAt: -1 }),
       Crop.findOne({ farmerId: userId, isCurrent: true }),
       ActionPlan.find({ farmerId: userId, isCompleted: false }).sort({ dueDate: 1 }).limit(5),
       CropAnalysis.find({ farmerId: userId }).sort({ createdAt: -1 }).limit(3),
@@ -232,7 +234,25 @@ const getFarmerDashboard = async (req, res) => {
       Alert.find({ userId, isRead: false }).sort({ createdAt: -1 }).limit(5),
     ]);
 
-    const healthScore = currentCrop ? currentCrop.healthScore : null;
+    const activeField = Array.isArray(fields) && fields.length > 0 ? fields[0] : null;
+    // One verified source of truth: active Field crop takes precedence over stale Crop record, never guessing Paddy
+    let resolvedCrop = currentCropDoc ? (currentCropDoc.toObject ? currentCropDoc.toObject() : currentCropDoc) : null;
+    if (activeField && activeField.crop) {
+      resolvedCrop = {
+        ...(resolvedCrop || {}),
+        cropName: activeField.crop,
+        name: activeField.crop,
+        cropStage: activeField.cropStage || resolvedCrop?.cropStage || 'Vegetative Stage',
+      };
+    }
+
+    let healthScore = null;
+    if (activeField) {
+      try {
+        const healthSnap = await calculateCropHealth({ farmerId: userId, fieldId: String(activeField._id), fieldDoc: activeField, persistSnapshot: false });
+        healthScore = typeof healthSnap?.healthScore === 'number' ? healthSnap.healthScore : null;
+      } catch (_) {}
+    }
 
     res.json({
       success: true,
@@ -245,8 +265,9 @@ const getFarmerDashboard = async (req, res) => {
         },
         profile: profile || null,
         farm: farm || null,
+        fields: fields || [],
         crops: crops || [],
-        currentCrop: currentCrop || null,
+        currentCrop: resolvedCrop || null,
         healthScore,
         pendingTasks: pendingTasks || [],
         recentAnalyses: recentAnalyses || [],
@@ -478,10 +499,36 @@ const saveField = async (req, res) => {
         });
       }
 
-      // Proactively trigger autonomous monitoring pipeline
+      // Keep current Crop document synchronized with active saved field's crop
+      if (fieldData.crop) {
+        const cleanCrop = String(fieldData.crop).trim();
+        let ownerFarm = await Farm.findOne({ farmerId }).catch(() => null);
+        if (!ownerFarm) {
+          ownerFarm = await Farm.create({ farmerId, farmName: fieldData.fieldName || 'Primary Farm', farmSize: Number(fieldData.areaAcres) || 1 }).catch(() => null);
+        }
+        if (ownerFarm?._id) {
+          await Crop.updateMany({ farmerId }, { isCurrent: false }).catch(() => {});
+          await Crop.findOneAndUpdate(
+            { farmerId, cropName: cleanCrop },
+            {
+              farmId: ownerFarm._id,
+              farmerId,
+              cropName: cleanCrop,
+              cropStage: fieldData.cropStage || 'Vegetative Stage',
+              areaAllocated: Number(fieldData.areaAcres) || 1,
+              isCurrent: true,
+            },
+            { upsert: true, new: true }
+          ).catch(() => {});
+        }
+      }
+
+      // Proactively trigger autonomous monitoring pipeline and dynamic health recalculation
       try {
         runFieldMonitoringPipeline(savedDbField._id, farmerId)
           .catch(e => console.warn('[FieldSave] Initial monitoring auto-run note:', e.message));
+        calculateCropHealth({ farmerId, fieldId: String(savedDbField._id), fieldDoc: savedDbField.toObject ? savedDbField.toObject() : savedDbField })
+          .catch(() => {});
       } catch (_) {}
     } catch (dbErr) {
       console.warn('Field save to DB warning:', dbErr.message);
