@@ -50,17 +50,17 @@ async function getFarmWeather(district = 'Gorakhpur', state = 'Uttar Pradesh', c
         latitude: lat,
         longitude: lon,
         current: 'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m',
-        daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max',
+        hourly: 'soil_moisture_0_to_7cm,soil_temperature_0_to_7cm',
+        daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,et0_fao_evapotranspiration,wind_speed_10m_max',
         timezone: 'auto'
       },
       timeout: 6000
     });
 
     if (openMeteoRes.data?.current) {
-      const { current, daily } = openMeteoRes.data;
+      const { current, daily, hourly } = openMeteoRes.data;
       const forecast = [];
       const dates = daily.time || [];
-      const today = new Date();
 
       for (let i = 0; i < Math.min(dates.length, 5); i++) {
         const d = new Date(dates[i]);
@@ -78,15 +78,32 @@ async function getFarmWeather(district = 'Gorakhpur', state = 'Uttar Pradesh', c
         });
       }
 
+      const rawSoilMoistureVolumetric = Array.isArray(hourly?.soil_moisture_0_to_7cm) && typeof hourly.soil_moisture_0_to_7cm[0] === 'number'
+        ? Number(hourly.soil_moisture_0_to_7cm[0].toFixed(3))
+        : null;
+      const soilTempC = Array.isArray(hourly?.soil_temperature_0_to_7cm) && typeof hourly.soil_temperature_0_to_7cm[0] === 'number'
+        ? Number(hourly.soil_temperature_0_to_7cm[0].toFixed(1))
+        : null;
+      const evapotranspirationMm = Array.isArray(daily?.et0_fao_evapotranspiration) && typeof daily.et0_fao_evapotranspiration[0] === 'number'
+        ? Number(daily.et0_fao_evapotranspiration[0].toFixed(2))
+        : null;
+      const precipitationSum24h = Array.isArray(daily?.precipitation_sum) && typeof daily.precipitation_sum[0] === 'number'
+        ? Number(daily.precipitation_sum[0].toFixed(1))
+        : (current.precipitation || 0);
+
       return {
         location: `${district}, ${state}`,
         provider: 'Open-Meteo Free API',
         isLive: true,
         current: {
-          temp: Math.round(current.temperature_2m),
+          temp: Number(current.temperature_2m.toFixed(1)),
           condition: current.precipitation > 0 ? 'Rain' : 'Partly Cloudy',
           humidity: current.relative_humidity_2m,
           precipitation: current.precipitation,
+          precipitationSum24h,
+          soilMoistureVolumetric: rawSoilMoistureVolumetric,
+          soilTempC,
+          evapotranspirationMm,
           windSpeed: Math.round(current.wind_speed_10m),
           rainProbability: daily.precipitation_probability_max?.[0] || 20,
           uvIndex: 6,

@@ -169,7 +169,7 @@ const getInitialDashboardData = (user) => {
         userId: currentDemoUid,
         weatherData: safeParse('krishi_weather_cache') || MOCK_WEATHER
       }).healthScore
-    : 88;
+    : null;
 
   return {
     farmer: { name: user?.name || 'Hariom yadav' },
@@ -257,6 +257,9 @@ export default function FarmerDashboard({ setActiveTab }) {
   const fetchDashboard = useCallback(async () => {
     try {
       setLoading(true);
+      const preUid = user?._id || user?.id || (typeof window !== 'undefined' ? getCurrentUserId() : '');
+      const preActiveFarm = preUid ? getActiveFarm(preUid) : null;
+      const requestedFieldId = selectedHealthFieldId || preActiveFarm?.id || preActiveFarm?._id || 'default';
       const [
         dashRes, 
         weatherRes, 
@@ -275,9 +278,10 @@ export default function FarmerDashboard({ setActiveTab }) {
         fetchCropHistoryStats().catch(() => null),
         fetchMonitoringDashboardSummary().catch(() => []),
         fetchCropHealthSummary().catch(() => []),
-        fetchLatestCropHealth(selectedHealthFieldId || 'default', {
-          farm: dashboardData?.farm,
-          currentCrop: dashboardData?.currentCrop,
+        fetchLatestCropHealth(requestedFieldId, {
+          targetField: preActiveFarm || dashboardData?.farm,
+          farm: preActiveFarm || dashboardData?.farm,
+          currentCrop: preActiveFarm?.crop ? { name: preActiveFarm.crop, cropName: preActiveFarm.crop, stage: preActiveFarm.cropStage || '' } : dashboardData?.currentCrop,
           recentAnalyses: dashboardData?.recentAnalyses,
           weatherData
         }).catch(() => null),
@@ -480,7 +484,10 @@ export default function FarmerDashboard({ setActiveTab }) {
           }]
         }));
 
-        const newHealth = calculateCropHealth(updatedFarm.id || 'default', {
+        const syncedId = updatedFarm.id || updatedFarm._id || null;
+        if (syncedId) setSelectedHealthFieldId(syncedId);
+        const newHealth = calculateCropHealth(syncedId || 'default', {
+          targetField: updatedFarm,
           farm: updatedFarm,
           currentCrop: { 
             name: updatedFarm.crop || '', 

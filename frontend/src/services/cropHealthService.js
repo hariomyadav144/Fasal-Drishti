@@ -26,15 +26,28 @@ const DEFAULT_WEIGHTS = {
 };
 
 const CROP_THRESHOLDS = {
-  wheat: { optMin: 12, optMax: 25, heat: 31, cold: 5, humMax: 75, humMin: 35, water: 'medium', phMin: 6.0, phMax: 7.5 },
-  paddy: { optMin: 22, optMax: 34, heat: 39, cold: 16, humMax: 90, humMin: 55, water: 'high', phMin: 5.5, phMax: 7.2 },
-  mustard: { optMin: 10, optMax: 25, heat: 30, cold: 4, humMax: 72, humMin: 35, water: 'low', phMin: 6.0, phMax: 7.6 },
-  maize: { optMin: 20, optMax: 32, heat: 37, cold: 12, humMax: 80, humMin: 45, water: 'medium', phMin: 5.8, phMax: 7.5 },
-  cotton: { optMin: 21, optMax: 35, heat: 40, cold: 15, humMax: 75, humMin: 40, water: 'medium', phMin: 6.0, phMax: 8.2 },
-  sugarcane: { optMin: 22, optMax: 35, heat: 40, cold: 14, humMax: 85, humMin: 50, water: 'high', phMin: 6.0, phMax: 7.8 },
-  tomato: { optMin: 18, optMax: 29, heat: 35, cold: 10, humMax: 75, humMin: 45, water: 'medium', phMin: 5.8, phMax: 7.2 },
-  potato: { optMin: 14, optMax: 24, heat: 30, cold: 6, humMax: 80, humMin: 50, water: 'medium', phMin: 5.2, phMax: 6.8 },
+  wheat: { optMin: 12, optMax: 25, heat: 31, cold: 5, humMax: 75, humMin: 35, water: 'medium', phMin: 6.0, phMax: 7.5, idealSeasons: ['rabi'], soilScores: { loam: 85, alluvial: 84, black: 78, clayey: 71, red: 68, sandy: 63, laterite: 57 } },
+  paddy: { optMin: 22, optMax: 34, heat: 39, cold: 16, humMax: 90, humMin: 55, water: 'high', phMin: 5.5, phMax: 7.2, idealSeasons: ['kharif'], soilScores: { clayey: 86, alluvial: 83, black: 78, loam: 76, red: 65, laterite: 56, sandy: 50 } },
+  mustard: { optMin: 10, optMax: 25, heat: 30, cold: 4, humMax: 72, humMin: 35, water: 'low', phMin: 6.0, phMax: 7.6, idealSeasons: ['rabi'], soilScores: { sandy: 85, alluvial: 83, loam: 81, red: 72, black: 68, clayey: 60, laterite: 58 } },
+  maize: { optMin: 20, optMax: 32, heat: 37, cold: 12, humMax: 80, humMin: 45, water: 'medium', phMin: 5.8, phMax: 7.5, idealSeasons: ['kharif', 'zaid'], soilScores: { loam: 84, alluvial: 82, sandy: 79, red: 73, black: 71, clayey: 64, laterite: 60 } },
+  cotton: { optMin: 21, optMax: 35, heat: 40, cold: 15, humMax: 75, humMin: 40, water: 'medium', phMin: 6.0, phMax: 8.2, idealSeasons: ['kharif'], soilScores: { black: 87, loam: 79, alluvial: 78, red: 71, clayey: 67, sandy: 61, laterite: 58 } },
+  sugarcane: { optMin: 22, optMax: 35, heat: 40, cold: 14, humMax: 85, humMin: 50, water: 'high', phMin: 6.0, phMax: 7.8, idealSeasons: ['year-round', 'kharif', 'rabi'], soilScores: { alluvial: 85, loam: 83, black: 80, clayey: 74, red: 66, sandy: 57, laterite: 55 } },
+  tomato: { optMin: 18, optMax: 29, heat: 35, cold: 10, humMax: 75, humMin: 45, water: 'medium', phMin: 5.8, phMax: 7.2, idealSeasons: ['rabi', 'zaid', 'kharif'], soilScores: { loam: 86, sandy: 81, alluvial: 80, red: 74, black: 70, clayey: 61, laterite: 59 } },
+  potato: { optMin: 14, optMax: 24, heat: 30, cold: 6, humMax: 80, humMin: 50, water: 'medium', phMin: 5.2, phMax: 6.8, idealSeasons: ['rabi'], soilScores: { sandy: 86, loam: 84, alluvial: 80, red: 72, black: 65, clayey: 56, laterite: 57 } },
 };
+
+function resolveSoilClassKey(soilType) {
+  const s = String(soilType || '').toLowerCase();
+  if (!s) return null;
+  if (s.includes('sandy')) return 'sandy';
+  if (s.includes('alluvial')) return 'alluvial';
+  if (s.includes('black') || s.includes('regur')) return 'black';
+  if (s.includes('clay')) return 'clayey';
+  if (s.includes('red') || s.includes('yellow')) return 'red';
+  if (s.includes('laterite')) return 'laterite';
+  if (s.includes('loam')) return 'loam';
+  return 'loam';
+}
 
 function getThresholds(cropName) {
   const s = String(cropName || '').toLowerCase();
@@ -217,10 +230,14 @@ export function calculateCropHealth(fieldId = 'default', contextData = {}) {
   const hasLab = Boolean(soilReport && (typeof soilReport.ph === 'number' || typeof soilReport.nitrogenKgPerHa === 'number'));
   const hasSoilType = Boolean(soilType && soilType.length > 1);
   if (hasLab || hasSoilType) {
-    let s = hasLab ? 85 : 74;
+    const soilKey = resolveSoilClassKey(soilType);
+    const cropSoilAffinity = soilKey && t.soilScores?.[soilKey] ? t.soilScores[soilKey] : 78;
+    let s = hasLab ? Math.round(86 * 0.72 + cropSoilAffinity * 0.28) : cropSoilAffinity;
     if (hasLab && typeof soilReport.ph === 'number' && (soilReport.ph < t.phMin || soilReport.ph > t.phMax)) s -= 15;
-    if (t.water === 'high' && soilType.toLowerCase().includes('sandy')) s -= 14;
-    factors.soilHealth = { score: Math.max(20, Math.min(100, s)), available: true, weight: DEFAULT_WEIGHTS.soilHealth, dataQuality: hasLab ? 'measured' : 'partial', details: hasLab ? `Soil lab pH ${soilReport.ph}` : `Declared soil: ${soilType}`, detailsHi: hasLab ? `मृदा परीक्षण pH ${soilReport.ph}` : `मिट्टी प्रकार: ${soilType}` };
+    const irrLower = String(targetField?.irrigationMethod || '').toLowerCase();
+    if (irrLower.includes('drip')) s += soilKey === 'sandy' ? 5 : 2;
+    else if (irrLower.includes('rainfed')) s -= t.water === 'high' ? 8 : (t.water === 'medium' ? 4 : 1);
+    factors.soilHealth = { score: Math.max(20, Math.min(100, s)), available: true, weight: DEFAULT_WEIGHTS.soilHealth, dataQuality: hasLab ? 'measured' : 'partial', details: hasLab ? `Soil lab pH ${soilReport.ph}` : `Soil: ${soilType} (${cropSoilAffinity}/100 crop fit)`, detailsHi: hasLab ? `मृदा परीक्षण pH ${soilReport.ph}` : `मिट्टी: ${soilType} (अनुकूलता ${cropSoilAffinity}/100)` };
     factors.nutrients = factors.soilHealth;
     sumWeights += DEFAULT_WEIGHTS.soilHealth;
     weightedSum += factors.soilHealth.score * DEFAULT_WEIGHTS.soilHealth;
@@ -272,12 +289,18 @@ export function calculateCropHealth(fieldId = 'default', contextData = {}) {
   const temp = wInput?.current?.temp ?? wInput?.current?.temperature ?? wInput?.temperature ?? wInput?.temp ?? null;
   const hum = wInput?.current?.humidity ?? wInput?.current?.relativeHumidity ?? wInput?.humidity ?? null;
   if (typeof temp === 'number') {
-    let wScore = 92;
-    if (temp >= t.heat) wScore -= 30;
-    else if (temp > t.optMax) wScore -= 14;
-    else if (temp <= t.cold) wScore -= 28;
-    else if (temp < t.optMin) wScore -= 12;
-    if (typeof hum === 'number' && hum > Math.max(85, t.humMax + 8)) wScore -= 16;
+    const idealTemp = (t.optMin + t.optMax) / 2;
+    const halfSpan = Math.max(2, (t.optMax - t.optMin) / 2);
+    let wScore = 94;
+    if (temp >= t.heat) wScore = Math.round(84 - (temp - t.optMax) * 3.6 - (temp - t.heat) * 1.4);
+    else if (temp > t.optMax) wScore = Math.round(84 - (temp - t.optMax) * 3.1);
+    else if (temp <= t.cold) wScore = Math.round(84 - (t.optMin - temp) * 3.4 - (t.cold - temp) * 1.4);
+    else if (temp < t.optMin) wScore = Math.round(84 - (t.optMin - temp) * 2.9);
+    else wScore = Math.round(96 - (Math.abs(temp - idealTemp) / halfSpan) * 10);
+    if (typeof hum === 'number') {
+      if (hum > t.humMax) wScore -= Math.round((hum - t.humMax) * (hum > 85 ? 0.95 : 0.45));
+      else if (hum < t.humMin) wScore -= Math.round((t.humMin - hum) * 0.55);
+    }
     wScore = Math.max(15, Math.min(100, wScore));
     factors.weatherSuitability = { score: wScore, available: true, weight: DEFAULT_WEIGHTS.weatherSuitability, dataQuality: 'measured', details: `${temp}°C${hum !== null ? `, ${hum}% RH` : ''}`, detailsHi: `${temp}°C तापमान${hum !== null ? `, ${hum}% नमी` : ''}` };
     factors.weather = factors.weatherSuitability;
@@ -350,7 +373,16 @@ export function calculateCropHealth(fieldId = 'default', contextData = {}) {
 
   // 6. Crop Growth Stage & Management (10%)
   if (cropName && (targetField?.sowingDate || cropStage)) {
-    const gScore = targetField?.sowingDate ? 82 : 76;
+    const seasonLower = String(targetField?.season || '').toLowerCase();
+    let gScore = targetField?.sowingDate ? 82 : 74;
+    if (seasonLower && t.idealSeasons) {
+      if (t.idealSeasons.some(s => seasonLower.includes(s))) gScore += 9;
+      else if (!seasonLower.includes('zaid') && !seasonLower.includes('year')) gScore -= 11;
+    }
+    const irrLower = String(targetField?.irrigationMethod || '').toLowerCase();
+    if (irrLower.includes('drip')) gScore += 3;
+    else if (irrLower.includes('rainfed')) gScore -= 4;
+    gScore = Math.max(25, Math.min(100, Math.round(gScore)));
     factors.growthManagement = { score: gScore, available: true, weight: DEFAULT_WEIGHTS.growthManagement, dataQuality: targetField?.sowingDate ? 'measured' : 'partial', details: `${cropName} · ${cropStage || 'Active'}`, detailsHi: `${cropName} · ${cropStage || 'सक्रिय'}` };
     factors.cropStage = factors.growthManagement;
     sumWeights += DEFAULT_WEIGHTS.growthManagement;

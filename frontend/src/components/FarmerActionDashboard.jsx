@@ -552,7 +552,7 @@ export default function FarmerActionDashboard({
       };
     }
     const latest = healthHistory[0]?.healthScore ?? healthScore;
-    const prev = healthHistory[1]?.healthScore ?? 74;
+    const prev = healthHistory[1]?.healthScore ?? latest;
 
     if (latest > prev + 2) {
       return {

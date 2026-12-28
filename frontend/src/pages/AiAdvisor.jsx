@@ -546,7 +546,7 @@ export default function AiAdvisor({ setActiveTab }) {
                 💧 {t('farm.moisture')}
               </span>
               <span className="font-extrabold text-slate-900 truncate block">
-                {activeFarmContext?.moisture?.score || 78}% ({tMoisture(activeFarmContext?.moisture?.status || 'Adequate')})
+                {activeFarmContext?.moisture?.score != null ? `${activeFarmContext.moisture.score}%` : 'N/A'} ({tMoisture(activeFarmContext?.moisture?.status || 'Unknown')})
               </span>
             </div>
 
@@ -555,7 +555,7 @@ export default function AiAdvisor({ setActiveTab }) {
                 ⛅ {t('farm.weather')}
               </span>
               <span className="font-extrabold text-slate-900 truncate block">
-                {activeFarmContext?.weather?.temp || 27}°C • {activeFarmContext?.weather?.rain24h > 0 ? `🌧️ ${activeFarmContext.weather.rain24h}mm` : tWeather('No Rain')}
+                {activeFarmContext?.weather?.temp != null ? `${activeFarmContext.weather.temp}°C` : 'N/A'} • {activeFarmContext?.weather?.rain24h > 0 ? `🌧️ ${activeFarmContext.weather.rain24h}mm` : tWeather('No Rain')}
               </span>
             </div>
           </div>

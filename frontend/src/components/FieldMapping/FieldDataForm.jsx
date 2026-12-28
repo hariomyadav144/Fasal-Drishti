@@ -66,6 +66,11 @@ export default function FieldDataForm({
   const [season, setSeason] = useState(initialField?.season || 'Kharif (Monsoon)');
   const [farmerName, setFarmerName] = useState(initialField?.farmerName || '');
   const [soilType, setSoilType] = useState(initialField?.soilType || 'Alluvial Soil');
+  const [cropStage, setCropStage] = useState(initialField?.cropStage || '');
+  const [irrigationMethod, setIrrigationMethod] = useState(initialField?.irrigationMethod || '');
+  const [sowingDate, setSowingDate] = useState(
+    initialField?.sowingDate ? String(initialField.sowingDate).slice(0, 10) : ''
+  );
   const [notes, setNotes] = useState(initialField?.notes || '');
   const [formError, setFormError] = useState('');
   const [saveSuccessMessage, setSaveSuccessMessage] = useState('');
@@ -131,11 +136,17 @@ export default function FieldDataForm({
       if (initialField.season) setSeason(initialField.season);
       if (initialField.farmerName) setFarmerName(initialField.farmerName);
       if (initialField.soilType) setSoilType(initialField.soilType);
+      setCropStage(initialField.cropStage || '');
+      setIrrigationMethod(initialField.irrigationMethod || '');
+      setSowingDate(initialField.sowingDate ? String(initialField.sowingDate).slice(0, 10) : '');
       if (initialField.notes !== undefined) setNotes(initialField.notes);
     } else {
       setFieldName(`Farm ${(farmCount || 0) + 1}`);
       setCrop('');
       setSeason('Kharif (Monsoon)');
+      setCropStage('');
+      setIrrigationMethod('');
+      setSowingDate('');
       setNotes('');
       setFormError('');
       setSaveSuccessMessage('');
@@ -215,6 +226,9 @@ export default function FieldDataForm({
         season,
         farmerName,
         soilType,
+        cropStage,
+        irrigationMethod,
+        sowingDate: sowingDate || null,
         notes: notes.trim(),
         points: boundaryPoints
       });
@@ -346,7 +360,9 @@ export default function FieldDataForm({
                 </div>
                 <div className="bg-white/85 p-1.5 rounded-xl border border-slate-200/80">
                   <span className="text-[9px] text-slate-500 block font-semibold">मिट्टी में नमी</span>
-                  <span className="text-xs font-black text-slate-800">{satelliteScan.weather?.soilMoisturePercent || 22}%</span>
+                  <span className="text-xs font-black text-slate-800">
+                    {satelliteScan.weather?.soilMoisturePercent != null ? `${satelliteScan.weather.soilMoisturePercent}%` : 'N/A'}
+                  </span>
                 </div>
                 <div className="bg-white/85 p-1.5 rounded-xl border border-slate-200/80">
                   <span className="text-[9px] text-slate-500 block font-semibold">मिट्टी स्थिति</span>
@@ -438,6 +454,65 @@ export default function FieldDataForm({
                 </option>
               ))}
             </select>
+          </div>
+
+          {/* Crop Stage (Optional) */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <span>🌿</span>
+              <span>{lang === 'hi' ? 'फसल की अवस्था (Crop Stage)' : 'Crop Growth Stage'}</span>
+            </label>
+            <select
+              id="select-crop-stage"
+              value={cropStage}
+              onChange={(e) => setCropStage(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-50/50 text-xs font-semibold text-slate-900 cursor-pointer"
+            >
+              <option value="">{lang === 'hi' ? '-- अवस्था चुनें (वैकल्पिक) --' : '-- Select Stage (Optional) --'}</option>
+              <option value="Sowing / Germination">Sowing / Germination</option>
+              <option value="Tillering Stage">Tillering Stage</option>
+              <option value="Vegetative Stage">Vegetative Stage</option>
+              <option value="Flowering Stage">Flowering Stage</option>
+              <option value="Fruit / Pod Formation">Fruit / Pod Formation</option>
+              <option value="Maturity / Ripening">Maturity / Ripening</option>
+              <option value="Harvesting">Harvesting</option>
+            </select>
+          </div>
+
+          {/* Irrigation Method (Optional) */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <span>💧</span>
+              <span>{lang === 'hi' ? 'सिंचाई साधन (Irrigation)' : 'Irrigation Method'}</span>
+            </label>
+            <select
+              id="select-irrigation-method"
+              value={irrigationMethod}
+              onChange={(e) => setIrrigationMethod(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-50/50 text-xs font-semibold text-slate-900 cursor-pointer"
+            >
+              <option value="">{lang === 'hi' ? '-- सिंचाई चुनें (वैकल्पिक) --' : '-- Select Method (Optional) --'}</option>
+              <option value="Drip Irrigation">Drip Irrigation</option>
+              <option value="Sprinkler System">Sprinkler System</option>
+              <option value="Tube Well">Tube Well</option>
+              <option value="Flood / Canal">Flood / Canal</option>
+              <option value="Rainfed">Rainfed</option>
+            </select>
+          </div>
+
+          {/* Sowing Date (Optional) */}
+          <div className="space-y-1.5 sm:col-span-2">
+            <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-emerald-600" />
+              <span>{lang === 'hi' ? 'बुवाई की तिथि (Sowing Date)' : 'Sowing Date (Optional)'}</span>
+            </label>
+            <input
+              type="date"
+              id="input-sowing-date"
+              value={sowingDate}
+              onChange={(e) => setSowingDate(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-50/50 text-xs font-semibold text-slate-900"
+            />
           </div>
 
         </div>

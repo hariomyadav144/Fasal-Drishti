@@ -171,9 +171,9 @@ async function loadFarmIntelligenceContext(userId, fieldId = 'default') {
     // 4. Crop Health & Image Intelligence
     if (latestScanDoc) {
       context.cropHealth = {
-        overallStatus: latestScanDoc.healthStatus || 'Healthy',
-        healthScore: latestScanDoc.healthScore || 88,
-        severity: latestScanDoc.severity || 'Low'
+        overallStatus: latestScanDoc.healthStatus || 'Assessed',
+        healthScore: typeof latestScanDoc.healthScore === 'number' ? latestScanDoc.healthScore : null,
+        severity: latestScanDoc.severity || 'Unknown'
       };
       context.imageIntelligence = {
         hasRecentScan: true,
@@ -186,61 +186,69 @@ async function loadFarmIntelligenceContext(userId, fieldId = 'default') {
       };
       context.availableSources.push('AI Crop Image Diagnostic');
     } else {
-      context.cropHealth = { overallStatus: 'Healthy', healthScore: 85, severity: 'Low' };
+      context.cropHealth = { overallStatus: 'Unassessed', healthScore: null, severity: 'Unknown' };
       context.imageIntelligence = { hasRecentScan: false, detectedProblem: 'No active disease recorded' };
     }
 
     // 5. Environmental & Weather Telemetry
     const weather = observationDoc?.weatherData || {};
     context.weatherEnvironment = {
-      temperatureC: weather.temperatureC ?? 27,
-      humidityPercent: weather.humidityPercent ?? 62,
-      precipitationMm: weather.precipitationMm ?? 0,
-      precipitationForecast24h: weather.precipitationForecast24h ?? 0,
-      precipitationForecast48h: weather.precipitationForecast48h ?? 1.5,
-      precipitationProbability: weather.precipitationProbability ?? 15,
-      heatStressRisk: (weather.temperatureC ?? 27) > 36 ? 'High' : 'Low',
-      coldFrostRisk: (weather.temperatureC ?? 27) < 10 ? 'High' : 'Low',
+      temperatureC: weather.temperatureC ?? weather.temperature ?? null,
+      humidityPercent: weather.humidityPercent ?? weather.relativeHumidity ?? null,
+      precipitationMm: weather.precipitationMm ?? weather.recentRainfallMm ?? 0,
+      precipitationForecast24h: weather.precipitationForecast24h ?? weather.forecastRainfall24h ?? 0,
+      precipitationForecast48h: weather.precipitationForecast48h ?? 0,
+      precipitationProbability: weather.precipitationProbability ?? null,
+      heatStressRisk: (weather.temperatureC ?? weather.temperature ?? 25) > 36 ? 'High' : 'Low',
+      coldFrostRisk: (weather.temperatureC ?? weather.temperature ?? 25) < 10 ? 'High' : 'Low',
       sprayWindowSuitable: (weather.precipitationForecast24h ?? 0) < 5 && (weather.humidityPercent ?? 62) < 85
     };
-    context.availableSources.push('Microclimate Weather Station');
+    if (context.weatherEnvironment.temperatureC !== null) {
+      context.availableSources.push('Microclimate Weather Station');
+    }
 
     // 6. Water & Irrigation Telemetry
     const moisture = observationDoc?.moistureStatus || {};
     const irrigationAdv = observationDoc?.irrigationAdvisory || {};
     context.waterIrrigation = {
-      moistureScore: moisture.moistureScore ?? 78,
-      status: moisture.status ?? 'Adequate Moisture',
-      statusHi: moisture.statusHi ?? 'पर्याप्त नमी',
-      deficitMm: moisture.deficitMm ?? 4.5,
-      irrigationUrgency: irrigationAdv.priority || 'Normal',
-      waterloggingRisk: (moisture.moistureScore ?? 78) > 90 || (weather.precipitationForecast24h ?? 0) > 30,
-      lastIrrigationDate: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()
+      moistureScore: moisture.moistureScore ?? moisture.indicatorScore ?? null,
+      status: moisture.status ?? 'Unavailable',
+      statusHi: moisture.statusHi ?? 'उपलब्ध नहीं',
+      deficitMm: moisture.deficitMm ?? null,
+      irrigationUrgency: irrigationAdv.priority || irrigationAdv.urgency || 'Normal',
+      waterloggingRisk: (moisture.moistureScore ?? 50) > 90 || (weather.precipitationForecast24h ?? 0) > 30,
+      lastIrrigationDate: fieldDoc?.irrigationHistory?.[0]?.date || null
     };
-    context.availableSources.push('Soil Moisture Telemetry');
+    if (context.waterIrrigation.moistureScore !== null) {
+      context.availableSources.push('Soil Moisture Telemetry');
+    }
 
     // 7. Action History & Telemetry
     context.actionHistory = {
-      previousFertilizers: fieldDoc?.previousFertilizerHistory || 'DAP 50kg/acre + Urea 25kg/acre at basal',
-      previousPesticides: fieldDoc?.previousPesticideHistory || 'Preventive Neem oil spray 5ml/L at Day 20',
+      previousFertilizers: fieldDoc?.previousFertilizerHistory || '',
+      previousPesticides: fieldDoc?.previousPesticideHistory || '',
       recentRecommendations: (pastRecs || []).slice(0, 3).map(r => ({
         query: r.queryText,
         issue: r.issue,
         date: r.createdAt
       }))
     };
-    context.availableSources.push('Farm Action & Spray Log');
+    if (context.actionHistory.previousFertilizers || context.actionHistory.previousPesticides) {
+      context.availableSources.push('Farm Action & Spray Log');
+    }
 
     // 8. Satellite Telemetry (NDVI)
     const sat = observationDoc?.satelliteData || {};
     context.satelliteTelemetry = {
       available: Boolean(sat.available),
-      ndviMean: sat.ndviMean ?? 0.76,
-      canopyVigor: sat.healthCategory ?? 'Healthy & Vigorous',
+      ndviMean: typeof sat.ndviMean === 'number' ? sat.ndviMean : null,
+      canopyVigor: sat.healthCategory ?? 'Unavailable',
       sensor: sat.source ?? 'Sentinel-2 Multispectral MSI',
-      lastObserved: sat.lastObservationDate || '2 days ago'
+      lastObserved: sat.lastObservationDate || null
     };
-    context.availableSources.push('Sentinel-2 Satellite NDVI');
+    if (context.satelliteTelemetry.available) {
+      context.availableSources.push('Sentinel-2 Satellite NDVI');
+    }
 
     context.dataCompletenessScore = Math.min(100, Math.round((context.availableSources.length / 8) * 100));
   } catch (err) {

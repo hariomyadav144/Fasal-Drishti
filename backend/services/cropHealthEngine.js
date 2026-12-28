@@ -22,6 +22,8 @@ const {
  * normalized over genuinely available factors, and insufficient coverage (<35%)
  * returns an honest "Insufficient Data / पर्याप्त डेटा उपलब्ध नहीं है" assessment.
  */
+const ENGINE_VERSION = '2.1';
+
 const DEFAULT_FACTOR_WEIGHTS = {
   soilHealth: 0.20,          // Soil health & lab/type profile (20%)
   waterMoisture: 0.20,       // Water & soil moisture / irrigation (20%)
@@ -45,6 +47,10 @@ const CROP_THRESHOLDS = {
     optimalPhMin: 6.0,
     optimalPhMax: 7.5,
     waterDemand: 'medium',
+    optimalMoistureMin: 48,
+    optimalMoistureMax: 70,
+    idealSeasons: ['rabi'],
+    soilScores: { loam: 85, alluvial: 84, black: 78, clayey: 71, red: 68, sandy: 63, laterite: 57 },
     preferredSoils: ['alluvial', 'loam', 'clayey', 'black'],
     cycleDays: 125,
   },
@@ -58,6 +64,10 @@ const CROP_THRESHOLDS = {
     optimalPhMin: 5.5,
     optimalPhMax: 7.2,
     waterDemand: 'high',
+    optimalMoistureMin: 62,
+    optimalMoistureMax: 88,
+    idealSeasons: ['kharif'],
+    soilScores: { clayey: 86, alluvial: 83, black: 78, loam: 76, red: 65, laterite: 56, sandy: 50 },
     preferredSoils: ['alluvial', 'clayey', 'loam', 'black'],
     cycleDays: 130,
   },
@@ -71,6 +81,10 @@ const CROP_THRESHOLDS = {
     optimalPhMin: 6.0,
     optimalPhMax: 7.6,
     waterDemand: 'low',
+    optimalMoistureMin: 35,
+    optimalMoistureMax: 58,
+    idealSeasons: ['rabi'],
+    soilScores: { sandy: 85, alluvial: 83, loam: 81, red: 72, black: 68, clayey: 60, laterite: 58 },
     preferredSoils: ['alluvial', 'sandy loam', 'loam'],
     cycleDays: 115,
   },
@@ -84,6 +98,10 @@ const CROP_THRESHOLDS = {
     optimalPhMin: 5.8,
     optimalPhMax: 7.5,
     waterDemand: 'medium',
+    optimalMoistureMin: 46,
+    optimalMoistureMax: 72,
+    idealSeasons: ['kharif', 'zaid'],
+    soilScores: { loam: 84, alluvial: 82, sandy: 79, red: 73, black: 71, clayey: 64, laterite: 60 },
     preferredSoils: ['alluvial', 'sandy loam', 'loam', 'red'],
     cycleDays: 105,
   },
@@ -97,6 +115,10 @@ const CROP_THRESHOLDS = {
     optimalPhMin: 6.0,
     optimalPhMax: 8.2,
     waterDemand: 'medium',
+    optimalMoistureMin: 42,
+    optimalMoistureMax: 68,
+    idealSeasons: ['kharif'],
+    soilScores: { black: 87, loam: 79, alluvial: 78, red: 71, clayey: 67, sandy: 61, laterite: 58 },
     preferredSoils: ['black', 'regur', 'alluvial', 'loam'],
     cycleDays: 160,
   },
@@ -110,6 +132,10 @@ const CROP_THRESHOLDS = {
     optimalPhMin: 6.0,
     optimalPhMax: 7.8,
     waterDemand: 'high',
+    optimalMoistureMin: 58,
+    optimalMoistureMax: 84,
+    idealSeasons: ['year-round', 'kharif', 'rabi'],
+    soilScores: { alluvial: 85, loam: 83, black: 80, clayey: 74, red: 66, sandy: 57, laterite: 55 },
     preferredSoils: ['alluvial', 'loam', 'black'],
     cycleDays: 300,
   },
@@ -123,6 +149,10 @@ const CROP_THRESHOLDS = {
     optimalPhMin: 5.8,
     optimalPhMax: 7.2,
     waterDemand: 'medium',
+    optimalMoistureMin: 48,
+    optimalMoistureMax: 72,
+    idealSeasons: ['rabi', 'zaid', 'kharif'],
+    soilScores: { loam: 86, sandy: 81, alluvial: 80, red: 74, black: 70, clayey: 61, laterite: 59 },
     preferredSoils: ['loam', 'sandy loam', 'alluvial', 'red'],
     cycleDays: 95,
   },
@@ -136,6 +166,10 @@ const CROP_THRESHOLDS = {
     optimalPhMin: 5.2,
     optimalPhMax: 6.8,
     waterDemand: 'medium',
+    optimalMoistureMin: 50,
+    optimalMoistureMax: 74,
+    idealSeasons: ['rabi'],
+    soilScores: { sandy: 86, loam: 84, alluvial: 80, red: 72, black: 65, clayey: 56, laterite: 57 },
     preferredSoils: ['sandy loam', 'alluvial', 'loam'],
     cycleDays: 95,
   },
@@ -149,6 +183,10 @@ const CROP_THRESHOLDS = {
     optimalPhMin: 6.0,
     optimalPhMax: 7.2,
     waterDemand: 'medium',
+    optimalMoistureMin: 45,
+    optimalMoistureMax: 70,
+    idealSeasons: ['kharif'],
+    soilScores: { black: 86, loam: 82, alluvial: 79, red: 73, clayey: 68, sandy: 60, laterite: 58 },
     preferredSoils: ['black', 'regur', 'loam', 'alluvial'],
     cycleDays: 105,
   },
@@ -162,6 +200,10 @@ const CROP_THRESHOLDS = {
     optimalPhMin: 6.0,
     optimalPhMax: 7.8,
     waterDemand: 'low',
+    optimalMoistureMin: 34,
+    optimalMoistureMax: 58,
+    idealSeasons: ['rabi'],
+    soilScores: { loam: 84, alluvial: 82, black: 80, sandy: 77, red: 71, clayey: 63, laterite: 58 },
     preferredSoils: ['alluvial', 'black', 'sandy loam'],
     cycleDays: 110,
   },
@@ -175,6 +217,10 @@ const CROP_THRESHOLDS = {
     optimalPhMin: 6.0,
     optimalPhMax: 7.4,
     waterDemand: 'medium',
+    optimalMoistureMin: 45,
+    optimalMoistureMax: 68,
+    idealSeasons: ['rabi', 'kharif'],
+    soilScores: { sandy: 85, loam: 83, alluvial: 80, red: 74, black: 68, clayey: 58, laterite: 57 },
     preferredSoils: ['sandy loam', 'alluvial', 'loam'],
     cycleDays: 115,
   },
@@ -209,9 +255,26 @@ function getCropThresholds(cropName) {
     optimalPhMin: 6.0,
     optimalPhMax: 7.5,
     waterDemand: 'medium',
+    optimalMoistureMin: 45,
+    optimalMoistureMax: 72,
+    idealSeasons: ['kharif', 'rabi'],
+    soilScores: { alluvial: 81, loam: 82, black: 77, red: 70, clayey: 69, sandy: 63, laterite: 58 },
     preferredSoils: ['alluvial', 'loam', 'black'],
     cycleDays: 120,
   };
+}
+
+function resolveSoilClassKey(soilType) {
+  const s = String(soilType || '').toLowerCase();
+  if (!s) return null;
+  if (s.includes('sandy')) return 'sandy';
+  if (s.includes('alluvial')) return 'alluvial';
+  if (s.includes('black') || s.includes('regur')) return 'black';
+  if (s.includes('clay')) return 'clayey';
+  if (s.includes('red') || s.includes('yellow')) return 'red';
+  if (s.includes('laterite')) return 'laterite';
+  if (s.includes('loam')) return 'loam';
+  return 'loam';
 }
 
 /**
@@ -246,19 +309,36 @@ function evaluateSoilHealth(field, observation, telemetry = {}) {
   const detailsHi = [];
 
   if (hasSoilType) {
-    const soilLower = soilType.toLowerCase();
-    const isSuitable = thresholds.preferredSoils.some(ps => soilLower.includes(ps));
-    if (!isSuitable && thresholds.waterDemand === 'high' && soilLower.includes('sandy')) {
-      score -= 14;
-      detailsEn.push(`${soilType} has low water retention for ${field?.crop || 'this crop'}`);
-      detailsHi.push(`${soilType} में पानी रोकने की क्षमता कम है`);
-    } else if (isSuitable) {
-      if (hasLabData) score += 2;
-      detailsEn.push(`${soilType} matches crop root profile`);
-      detailsHi.push(`${soilType} फसल के अनुकूल है`);
+    const soilKey = resolveSoilClassKey(soilType);
+    const cropSoilAffinity = soilKey && thresholds.soilScores?.[soilKey]
+      ? thresholds.soilScores[soilKey]
+      : (thresholds.preferredSoils.some(ps => soilType.toLowerCase().includes(ps)) ? 79 : 68);
+
+    if (!hasLabData) {
+      score = cropSoilAffinity;
     } else {
-      detailsEn.push(`Soil type: ${soilType}`);
-      detailsHi.push(`मिट्टी प्रकार: ${soilType}`);
+      // Combine lab baseline with declared soil structural suitability
+      score = Math.round(score * 0.72 + cropSoilAffinity * 0.28);
+    }
+
+    const irrLower = String(field?.irrigationMethod || '').toLowerCase();
+    if (irrLower.includes('drip')) {
+      score += soilKey === 'sandy' ? 5 : 2;
+    } else if (irrLower.includes('rainfed')) {
+      score -= thresholds.waterDemand === 'high' ? 8 : (thresholds.waterDemand === 'medium' ? 4 : 1);
+    } else if (irrLower.includes('flood') && soilKey === 'clayey' && thresholds.waterDemand !== 'high') {
+      score -= 4;
+    }
+
+    if (cropSoilAffinity >= 80) {
+      detailsEn.push(`${soilType} well-suited for ${field?.crop || 'crop'} (${cropSoilAffinity}/100 fit)`);
+      detailsHi.push(`${soilType} ${field?.crop || 'फसल'} के लिए उत्तम (${cropSoilAffinity}/100)`);
+    } else if (cropSoilAffinity < 65) {
+      detailsEn.push(`${soilType} suboptimal retention/texture for ${field?.crop || 'crop'}`);
+      detailsHi.push(`${soilType} इस फसल के लिए कम अनुकूल है`);
+    } else {
+      detailsEn.push(`Soil profile: ${soilType} (${cropSoilAffinity}/100 crop fit)`);
+      detailsHi.push(`मिट्टी: ${soilType} (अनुकूलता ${cropSoilAffinity}/100)`);
     }
   }
 
@@ -334,7 +414,7 @@ function evaluateSoilHealth(field, observation, telemetry = {}) {
  * 2. Water & Soil Moisture Evaluation (Weight: 20%)
  * Weighs moisture deficit more severely for water-intensive crops like Paddy.
  */
-function evaluateWaterMoisture(field, observation, telemetry = {}) {
+function evaluateWaterMoisture(field, observation, telemetry = {}, weatherInput = null) {
   const moistureObj = telemetry.moistureStatus || observation?.moistureStatus || null;
   const irrigationAdv = telemetry.irrigationAdvisory || observation?.irrigationAdvisory || null;
   const explicitMoisturePct = typeof telemetry.soilMoisturePercent === 'number'
@@ -343,8 +423,13 @@ function evaluateWaterMoisture(field, observation, telemetry = {}) {
   const irrigationHistory = Array.isArray(field?.irrigationHistory) ? field.irrigationHistory : [];
   const thresholds = getCropThresholds(field?.crop);
 
+  const liveSatSoilVol = weatherInput?.isLive && typeof weatherInput.soilMoistureVolumetric === 'number'
+    ? weatherInput.soilMoistureVolumetric
+    : null;
+
   const hasTelemetry = Boolean(
     explicitMoisturePct !== null ||
+    liveSatSoilVol !== null ||
     (moistureObj && (typeof moistureObj.indicatorScore === 'number' || typeof moistureObj.moistureScore === 'number' || moistureObj.status)) ||
     (irrigationAdv && irrigationAdv.urgency)
   );
@@ -355,26 +440,31 @@ function evaluateWaterMoisture(field, observation, telemetry = {}) {
   }
 
   let score = null;
+  let dataQuality = (explicitMoisturePct !== null || moistureObj) ? 'measured' : 'partial';
   const detailsEn = [];
   const detailsHi = [];
 
-  if (explicitMoisturePct !== null) {
-    if (thresholds.waterDemand === 'high') {
-      if (explicitMoisturePct >= 55 && explicitMoisturePct <= 88) score = 92;
-      else if (explicitMoisturePct >= 40) score = 68;
-      else if (explicitMoisturePct < 30) score = 34;
-      else if (explicitMoisturePct > 94) score = 70;
-      else score = 48;
-    } else if (thresholds.waterDemand === 'low') {
-      if (explicitMoisturePct >= 30 && explicitMoisturePct <= 65) score = 90;
-      else if (explicitMoisturePct > 82) score = 46; // waterlogging stress on low-water crops
-      else if (explicitMoisturePct < 20) score = 42;
-      else score = 72;
-    } else {
-      if (explicitMoisturePct >= 42 && explicitMoisturePct <= 78) score = 90;
-      else if (explicitMoisturePct >= 30 && explicitMoisturePct <= 88) score = 68;
-      else score = 40;
+  const minM = thresholds.optimalMoistureMin || 45;
+  const maxM = thresholds.optimalMoistureMax || 72;
+  const midM = (minM + maxM) / 2;
+  const halfM = Math.max(8, (maxM - minM) / 2);
+
+  const scoreMoisturePercent = (pct) => {
+    if (pct >= minM && pct <= maxM) {
+      return Math.round(95 - (Math.abs(pct - midM) / halfM) * 10);
     }
+    if (pct < minM) {
+      const deficit = minM - pct;
+      const slope = thresholds.waterDemand === 'high' ? 1.85 : (thresholds.waterDemand === 'low' ? 1.15 : 1.45);
+      return Math.round(83 - deficit * slope);
+    }
+    const excess = pct - maxM;
+    const excessSlope = thresholds.waterDemand === 'low' ? 1.9 : (thresholds.waterDemand === 'high' ? 0.65 : 1.25);
+    return Math.round(83 - excess * excessSlope);
+  };
+
+  if (explicitMoisturePct !== null) {
+    score = scoreMoisturePercent(explicitMoisturePct);
     detailsEn.push(`Measured soil moisture: ${explicitMoisturePct}%`);
     detailsHi.push(`मापी गई मिट्टी नमी: ${explicitMoisturePct}%`);
   }
@@ -387,9 +477,25 @@ function evaluateWaterMoisture(field, observation, telemetry = {}) {
     score = rawIndicator;
     if (thresholds.waterDemand === 'high' && rawIndicator < 60) {
       score = Math.max(15, rawIndicator - 8);
+    } else if (thresholds.waterDemand === 'low' && rawIndicator > 85) {
+      score = Math.max(45, rawIndicator - 10);
     }
     detailsEn.push(moistureObj.explanation || `Moisture index ${rawIndicator}%`);
     detailsHi.push(moistureObj.explanationHi || `नमी सूचकांक ${rawIndicator}%`);
+  }
+
+  if (score === null && liveSatSoilVol !== null) {
+    // Convert volumetric m3/m3 (approx 0.08..0.46) into crop-available moisture % modulated by soil retention & irrigation
+    const soilKey = resolveSoilClassKey(field?.soilType);
+    const soilRetention = soilKey === 'clayey' ? 1.16 : (soilKey === 'black' ? 1.12 : (soilKey === 'alluvial' ? 1.05 : (soilKey === 'sandy' ? 0.80 : 1.0)));
+    const irrMethod = String(field?.irrigationMethod || '').toLowerCase();
+    const irrOffset = irrMethod.includes('drip') ? 10 : (irrMethod.includes('flood') || irrMethod.includes('canal') ? 8 : (irrMethod.includes('sprinkler') ? 6 : (irrMethod.includes('tube') ? 5 : 0)));
+    const et0Penalty = typeof weatherInput.evapotranspirationMm === 'number' ? Math.max(0, (weatherInput.evapotranspirationMm - 4.0) * 2.2) : 0;
+    const estPct = Math.max(12, Math.min(96, Math.round((liveSatSoilVol / 0.42) * 78 * soilRetention + irrOffset - et0Penalty)));
+    score = scoreMoisturePercent(estPct);
+    dataQuality = 'estimated';
+    detailsEn.push(`Satellite root-zone moisture ~${estPct}% (ET0 ${weatherInput.evapotranspirationMm ?? 'N/A'}mm)`);
+    detailsHi.push(`उपग्रह व मौसम आधारित मिट्टी नमी ~${estPct}%`);
   }
 
   if (score === null && moistureObj?.status) {
@@ -427,13 +533,15 @@ function evaluateWaterMoisture(field, observation, telemetry = {}) {
     detailsHi.push(`अंतिम सिंचाई ${Math.round(daysSince)} दिन पहले दर्ज`);
   }
 
-  if (field?.irrigationMethod === 'Drip Irrigation' && score !== null) {
+  if (score === null) return null;
+
+  if (field?.irrigationMethod === 'Drip Irrigation' && explicitMoisturePct === null && liveSatSoilVol === null) {
     score = Math.min(100, score + 3);
   }
 
   return {
     score: Math.max(10, Math.min(100, Math.round(score))),
-    dataQuality: hasTelemetry ? 'measured' : 'partial',
+    dataQuality,
     detail: detailsEn.join(' • '),
     detailHi: detailsHi.join(' • '),
   };
@@ -441,6 +549,7 @@ function evaluateWaterMoisture(field, observation, telemetry = {}) {
 
 /**
  * 3. Crop-Specific Weather Suitability (Weight: 15%)
+ * Smooth continuous thermal & humidity scoring around crop-specific optimal ranges.
  */
 function evaluateWeatherSuitability(weatherData, cropName) {
   if (!weatherData) return null;
@@ -455,35 +564,45 @@ function evaluateWeatherSuitability(weatherData, cropName) {
     ? weatherData.forecastRainfall24h
     : (typeof weatherData.recentRainfallMm === 'number'
       ? weatherData.recentRainfallMm
-      : (typeof weatherData.precipitation === 'number' ? weatherData.precipitation : 0));
+      : (typeof weatherData.precipitationSum24h === 'number'
+        ? weatherData.precipitationSum24h
+        : (typeof weatherData.precipitation === 'number' ? weatherData.precipitation : 0)));
 
   if (temp === null && humidity === null) return null;
 
   const t = getCropThresholds(cropName);
-  let score = 92;
+  let score = 94;
   const detailsEn = [];
   const detailsHi = [];
 
   if (temp !== null) {
+    const idealTemp = (t.optimalTempMin + t.optimalTempMax) / 2;
+    const halfSpan = Math.max(2, (t.optimalTempMax - t.optimalTempMin) / 2);
     detailsEn.push(`${temp}°C`);
     detailsHi.push(`${temp}°C तापमान`);
+
     if (temp >= t.heatStressTemp) {
-      score -= 30;
+      const overHeat = temp - t.optimalTempMax;
+      score = Math.min(score, Math.round(84 - overHeat * 3.6 - (temp - t.heatStressTemp) * 1.4));
       detailsEn.push(`Heat stress for ${cropName || 'crop'} (>${t.heatStressTemp}°C)`);
       detailsHi.push(`${cropName || 'फसल'} के लिए अत्यधिक गर्मी तनाव`);
     } else if (temp > t.optimalTempMax) {
-      score -= 14;
-      detailsEn.push(`Above optimal temperature (${t.optimalTempMin}-${t.optimalTempMax}°C)`);
-      detailsHi.push('अनुकूल तापमान से अधिक गर्मी');
+      const excessT = temp - t.optimalTempMax;
+      score = Math.min(score, Math.round(84 - excessT * 3.1));
+      detailsEn.push(`Warm for ${cropName || 'crop'} (ideal ${t.optimalTempMin}-${t.optimalTempMax}°C)`);
+      detailsHi.push(`आदर्श तापमान से अधिक गर्मी`);
     } else if (temp <= t.coldStressTemp) {
-      score -= 28;
+      const underCold = t.optimalTempMin - temp;
+      score = Math.min(score, Math.round(84 - underCold * 3.4 - (t.coldStressTemp - temp) * 1.4));
       detailsEn.push(`Cold stress for ${cropName || 'crop'} (<=${t.coldStressTemp}°C)`);
       detailsHi.push('अत्यधिक ठंड का तनाव');
     } else if (temp < t.optimalTempMin) {
-      score -= 12;
-      detailsEn.push(`Cooler than ideal range (${t.optimalTempMin}-${t.optimalTempMax}°C)`);
+      const coolT = t.optimalTempMin - temp;
+      score = Math.min(score, Math.round(84 - coolT * 2.9));
+      detailsEn.push(`Cooler than ideal (${t.optimalTempMin}-${t.optimalTempMax}°C)`);
       detailsHi.push('आदर्श सीमा से कम तापमान');
     } else {
+      score = Math.round(96 - (Math.abs(temp - idealTemp) / halfSpan) * 10);
       detailsEn.push(`Optimal temperature for ${cropName || 'crop'}`);
       detailsHi.push('फसल के लिए उत्तम तापमान');
     }
@@ -492,25 +611,33 @@ function evaluateWeatherSuitability(weatherData, cropName) {
   if (humidity !== null) {
     detailsEn.push(`${humidity}% RH`);
     detailsHi.push(`${humidity}% आर्द्रता`);
-    if (humidity > Math.max(85, t.optimalHumidityMax + 8)) {
-      score -= 16;
-      detailsEn.push('High fungal disease humidity risk');
-      detailsHi.push('उच्च नमी से फफूंद रोग जोखिम');
-    } else if (humidity < t.optimalHumidityMin - 10) {
-      score -= 12;
-      detailsEn.push('Low atmospheric humidity increases moisture loss');
-      detailsHi.push('शुष्क हवा से नमी हानि');
+    if (humidity > t.optimalHumidityMax) {
+      const excessH = humidity - t.optimalHumidityMax;
+      score -= Math.round(excessH * (humidity > 85 ? 0.95 : 0.45));
+      if (humidity > Math.max(84, t.optimalHumidityMax + 6)) {
+        detailsEn.push('High fungal humidity risk');
+        detailsHi.push('उच्च नमी से फफूंद रोग जोखिम');
+      }
+    } else if (humidity < t.optimalHumidityMin) {
+      const deficitH = t.optimalHumidityMin - humidity;
+      score -= Math.round(deficitH * 0.55);
+      if (humidity < t.optimalHumidityMin - 8) {
+        detailsEn.push('Dry air increases crop transpiration');
+        detailsHi.push('शुष्क हवा से नमी हानि');
+      }
     }
   }
 
   if (rain24h > 40 && t.waterDemand !== 'high') {
-    score -= 18;
+    score -= Math.round(Math.min(24, (rain24h - 35) * 0.6));
     detailsEn.push(`Heavy rain risk (${rain24h}mm)`);
     detailsHi.push(`भारी वर्षा जोखिम (${rain24h}mm)`);
   } else if (rain24h > 65) {
     score -= 14;
     detailsEn.push(`Excessive rainfall (${rain24h}mm)`);
     detailsHi.push(`अत्यधिक वर्षा (${rain24h}mm)`);
+  } else if (rain24h > 2 && rain24h <= 25 && t.waterDemand !== 'low') {
+    score += 2;
   }
 
   return {
@@ -629,51 +756,74 @@ function evaluateDiseasePest(latestScan, telemetry = {}, field = null) {
  * 6. Crop Growth Stage & Management Assessment (Weight: 10%)
  */
 function evaluateGrowthManagement(field) {
-  if (!field) return null;
+  if (!field || !field.crop) return null;
   const hasExplicitStage = Boolean(field.cropStage && String(field.cropStage).trim());
   const hasSowingDate = Boolean(field.sowingDate);
+  const seasonText = String(field.season || '').toLowerCase();
   const fertCount = Array.isArray(field.fertilizerHistory) ? field.fertilizerHistory.length : 0;
   const pestMgmtCount = Array.isArray(field.pesticideHistory) ? field.pesticideHistory.length : 0;
   const hasNotesMgmt = Boolean(field.previousFertilizerHistory && !String(field.previousFertilizerHistory).includes('Basal application of DAP (50kg/acre)'));
 
-  if (!hasSowingDate && fertCount === 0 && pestMgmtCount === 0 && !hasNotesMgmt) {
-    // Do not pretend full stage management if no sowing date or activity was entered
-    if (!hasExplicitStage || !field.crop) return null;
-    return {
-      score: 76,
-      dataQuality: 'partial',
-      detail: `Declared stage: ${field.cropStage} (add sowing date & input logs for full accuracy)`,
-      detailHi: `घोषित अवस्था: ${field.cropStage} (सटीक आकलन हेतु बुवाई तिथि जोड़ें)`,
-    };
+  if (!hasSowingDate && fertCount === 0 && pestMgmtCount === 0 && !hasNotesMgmt && !hasExplicitStage && !seasonText) {
+    return null;
   }
 
-  let score = 82;
   const t = getCropThresholds(field.crop);
-  const detailsEn = [`Stage: ${field.cropStage || 'Active'}`];
-  const detailsHi = [`अवस्था: ${field.cropStage || 'सक्रिय'}`];
+  let score = 74;
+
+  // Crop x Season alignment
+  if (seasonText) {
+    const ideal = t.idealSeasons || [];
+    const matchedSeason = ideal.some(s => seasonText.includes(s));
+    if (matchedSeason) {
+      score += 9; // Seasonally suited (~83 base)
+    } else if (seasonText.includes('zaid') || seasonText.includes('year')) {
+      score -= 1;
+    } else {
+      score -= 11; // Out-of-season stress risk (e.g. Wheat grown in Kharif monsoon)
+    }
+  }
+
+  const stageLower = String(field.cropStage || '').toLowerCase();
+  if (stageLower.includes('tillering') || stageLower.includes('vegetative')) score += 2;
+  else if (stageLower.includes('sowing')) score += 1;
+  else if (stageLower.includes('flowering') || stageLower.includes('pod') || stageLower.includes('fruit')) {
+    score += String(field.irrigationMethod || '').toLowerCase().includes('rainfed') ? -3 : 3;
+  } else if (stageLower.includes('maturity') || stageLower.includes('harvest')) {
+    score -= 2;
+  }
+
+  if (String(field.irrigationMethod || '').toLowerCase().includes('drip')) score += 3;
+  else if (String(field.irrigationMethod || '').toLowerCase().includes('rainfed')) score -= 4;
+
+  const detailsEn = [`Stage: ${field.cropStage || 'Active'}${field.season ? ` (${field.season})` : ''}`];
+  const detailsHi = [`अवस्था: ${field.cropStage || 'सक्रिय'}${field.season ? ` (${field.season})` : ''}`];
 
   if (hasSowingDate) {
     const daysSinceSowing = Math.max(0, Math.round((Date.now() - new Date(field.sowingDate).getTime()) / (1000 * 60 * 60 * 24)));
     detailsEn.push(`${daysSinceSowing} days since sowing`);
     detailsHi.push(`बुवाई से ${daysSinceSowing} दिन`);
     if (daysSinceSowing > t.cycleDays + 20) {
-      score -= 10; // overdue harvest window
+      score -= 10;
       detailsEn.push('Approaching/past maturity window');
       detailsHi.push('कटाई अवधि के निकट');
     } else if (daysSinceSowing >= 15) {
       score += 4;
     }
+  } else if (!hasExplicitStage && fertCount === 0 && pestMgmtCount === 0 && !hasNotesMgmt) {
+    // Only season/crop without stage/sowing date -> return null so we don't fabricate stage
+    return null;
   }
 
   if (fertCount > 0 || pestMgmtCount > 0) {
-    score += 6;
+    score += Math.min(8, (fertCount + pestMgmtCount) * 3 + 2);
     detailsEn.push(`${fertCount + pestMgmtCount} crop care record(s)`);
     detailsHi.push(`${fertCount + pestMgmtCount} देखभाल रिकॉर्ड दर्ज`);
   }
 
   return {
     score: Math.max(25, Math.min(100, Math.round(score))),
-    dataQuality: 'measured',
+    dataQuality: (hasSowingDate || fertCount > 0 || pestMgmtCount > 0) ? 'measured' : 'partial',
     detail: detailsEn.join(' • '),
     detailHi: detailsHi.join(' • '),
   };
@@ -887,20 +1037,21 @@ async function calculateCropHealth({
   }
 
   const cropName = String(
-    telemetryOverrides.crop ||
-    field.crop ||
-    activeCropDoc?.cropName ||
-    ''
+    telemetryOverrides.crop !== undefined
+      ? telemetryOverrides.crop
+      : (field.crop !== undefined ? field.crop : (activeCropDoc?.cropName || ''))
   ).trim();
-  const cropStage = String(field.cropStage || activeCropDoc?.cropStage || '').trim();
+  const cropStage = String(
+    field.cropStage !== undefined ? field.cropStage : (activeCropDoc?.cropStage || '')
+  ).trim();
 
   // Merge farm-level soil/irrigation if field lacks them
   const enrichedField = {
     ...field,
     crop: cropName,
     cropStage,
-    soilType: field.soilType || farmDoc?.soilType || '',
-    irrigationMethod: field.irrigationMethod || farmDoc?.irrigationMethod || '',
+    soilType: field.soilType !== undefined ? field.soilType : (farmDoc?.soilType || ''),
+    irrigationMethod: field.irrigationMethod !== undefined ? field.irrigationMethod : (farmDoc?.irrigationMethod || ''),
   };
 
   // 2. Fetch Farmer- & Field-Specific Observations and Scans
@@ -926,26 +1077,32 @@ async function calculateCropHealth({
           : null;
       }
       if (!latestObservation) {
-        latestObservation = getStatelessLatestObservation(effectiveFieldId);
+        const obs = getStatelessLatestObservation(effectiveFieldId);
+        latestObservation = obs && obs.success !== false ? obs : null;
       }
     }
   }
 
   // 3. Resolve Weather (telemetryOverride -> fresh FieldMonitoringObservation -> live Open-Meteo for field centroid)
   let weatherInput = telemetryOverrides.weatherData || latestObservation?.weatherData || null;
-  if (!weatherInput && (field.center?.lat || profileDoc?.district)) {
+  const fieldLat = field.center?.lat ?? field.latitude ?? field.points?.[0]?.lat ?? null;
+  const fieldLng = field.center?.lng ?? field.longitude ?? field.points?.[0]?.lng ?? null;
+  if (!weatherInput && (fieldLat || profileDoc?.district)) {
     try {
       const liveW = await getFarmWeather(
         profileDoc?.district || 'Gorakhpur',
         profileDoc?.state || 'Uttar Pradesh',
-        field.center?.lat || null,
-        field.center?.lng || null
+        fieldLat,
+        fieldLng
       );
       if (liveW?.isLive && liveW.current) {
         weatherInput = {
           temperature: liveW.current.temp,
           relativeHumidity: liveW.current.humidity,
           recentRainfallMm: liveW.current.precipitation || 0,
+          precipitationSum24h: liveW.current.precipitationSum24h ?? liveW.current.precipitation ?? 0,
+          soilMoistureVolumetric: liveW.current.soilMoistureVolumetric ?? null,
+          evapotranspirationMm: liveW.current.evapotranspirationMm ?? null,
           isLive: true,
         };
       }
@@ -954,7 +1111,7 @@ async function calculateCropHealth({
 
   // 4. Evaluate All 6 Factors Independently
   const soilEval = evaluateSoilHealth(enrichedField, latestObservation, telemetryOverrides);
-  const waterEval = evaluateWaterMoisture(enrichedField, latestObservation, telemetryOverrides);
+  const waterEval = evaluateWaterMoisture(enrichedField, latestObservation, telemetryOverrides, weatherInput);
   const weatherEval = evaluateWeatherSuitability(weatherInput, cropName);
   const satEval = evaluateVegetationSatellite(telemetryOverrides.satelliteData || latestObservation?.satelliteData);
   const diseaseEval = evaluateDiseasePest(latestScan, telemetryOverrides, enrichedField);
@@ -1161,6 +1318,7 @@ async function calculateCropHealth({
 
   const snapshotData = {
     hasField: true,
+    engineVersion: ENGINE_VERSION,
     farmerId,
     fieldId: effectiveFieldId,
     fieldName: field.fieldName || field.name || 'Farm Plot',
@@ -1208,6 +1366,7 @@ async function calculateCropHealth({
 
 module.exports = {
   calculateCropHealth,
+  ENGINE_VERSION,
   DEFAULT_FACTOR_WEIGHTS,
   CROP_THRESHOLDS,
   getCropThresholds,

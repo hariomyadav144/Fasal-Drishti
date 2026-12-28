@@ -98,6 +98,10 @@ const cropHealthRecordSchema = new mongoose.Schema({
     type: Number,
     default: 0,
   },
+  engineVersion: {
+    type: String,
+    default: '2.1',
+  },
   weights: {
     type: mongoose.Schema.Types.Mixed,
     default: {},

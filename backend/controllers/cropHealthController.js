@@ -2,7 +2,7 @@ const CropHealthRecord = require('../models/CropHealthRecord');
 const Field = require('../models/Field');
 const CropScan = require('../models/CropScan');
 const FieldMonitoringObservation = require('../models/FieldMonitoringObservation');
-const { calculateCropHealth } = require('../services/cropHealthEngine');
+const { calculateCropHealth, ENGINE_VERSION } = require('../services/cropHealthEngine');
 const persistentStore = require('../utils/persistentStore');
 const {
   isDbConnected,
@@ -40,7 +40,8 @@ async function verifyFieldOwnership(farmerId, fieldId) {
  */
 async function isHealthSnapshotStale(record, field, farmerId, fieldId) {
   if (!record || !record.calculatedAt) return true;
-  // Require new 6-factor model fields and matching farmer/field identity
+  // Require latest 6-factor model version and matching farmer/field identity
+  if (record.engineVersion !== ENGINE_VERSION) return true;
   if (!record.assessmentStatus || !record.factors?.soilHealth) return true;
   if (fieldId && String(record.fieldId || '') !== String(fieldId)) return true;
   if (farmerId && String(record.farmerId || '') !== String(farmerId)) return true;

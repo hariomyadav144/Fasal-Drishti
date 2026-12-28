@@ -44,7 +44,11 @@ export default function CropHealthCircle({
   const uid = typeof window !== 'undefined' ? getCurrentUserId() : null;
   const activeFarm = typeof window !== 'undefined' ? getActiveFarm(uid) : null;
   const localFarms = typeof window !== 'undefined' ? getFarms(uid) : [];
-  const currentFarm = activeFarm || (localFarms.length > 0 ? localFarms[0] : null);
+  const targetId = selectedFieldId || healthData?.fieldId || null;
+  const matchedFarm = targetId
+    ? localFarms.find(f => String(f.id || f._id) === String(targetId))
+    : null;
+  const currentFarm = matchedFarm || activeFarm || (localFarms.length > 0 ? localFarms[0] : null);
 
   const hasMappedFarm = Boolean(currentFarm || (localFarms && localFarms.length > 0) || healthData?.hasField);
 
@@ -164,7 +168,7 @@ export default function CropHealthCircle({
   const strokeDashoffset = circumference - (animatedScore / 100) * circumference;
 
   // Confidence label
-  const confidenceValue = healthData?.confidence || 'High';
+  const confidenceValue = healthData?.confidence || 'Low';
   const confidenceLabel = confidenceValue.toLowerCase() === 'high' 
     ? (lang === 'hi' ? 'अधिक' : 'High')
     : confidenceValue.toLowerCase() === 'medium'
@@ -210,12 +214,11 @@ export default function CropHealthCircle({
     }, 400);
   };
 
-  // Localized reasons
+  // Localized reasons (never fabricate green healthy messages when real telemetry is absent)
   const displayReasons = Array.isArray(healthData?.reasonsHi) && healthData.reasonsHi.length > 0 && lang === 'hi'
     ? healthData.reasonsHi
     : (Array.isArray(healthData?.reasons) && healthData.reasons.length > 0 ? healthData.reasons : [
-        lang === 'hi' ? '✓ मौसम की स्थिति फसल के लिए अनुकूल है' : '✓ Weather conditions are favorable',
-        lang === 'hi' ? '✓ मिट्टी में नमी की मात्रा पर्याप्त है' : '✓ Soil moisture is in adequate range'
+        lang === 'hi' ? 'चयनित खेत के वास्तविक डेटा के आधार पर आकलन किया गया है।' : 'Assessed strictly from your selected farm data.'
       ]);
 
   return (

@@ -583,6 +583,13 @@ const persistentStore = {
     const fieldId = fieldData.id || fieldData._id || fieldData.field_id || `field_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
     const points = fieldData.boundary || fieldData.points || [];
 
+    const computedCenter = fieldData.center || (points.length > 0
+      ? {
+          lat: Number((points.reduce((s, p) => s + Number(p.lat || 0), 0) / points.length).toFixed(6)),
+          lng: Number((points.reduce((s, p) => s + Number(p.lng || 0), 0) / points.length).toFixed(6)),
+        }
+      : null);
+
     const fieldRecord = {
       ...fieldData,
       _id: fieldId,
@@ -601,9 +608,9 @@ const persistentStore = {
       formattedHectares: fieldData.formattedHectares || `${Number(fieldData.areaHectares || 0).toFixed(2)} hectares`,
       perimeterMeters: Number(fieldData.perimeterMeters) || 0,
       formattedPerimeter: fieldData.formattedPerimeter || '',
-      center: fieldData.center || (points.length > 0 ? { lat: points[0].lat, lng: points[0].lng } : { lat: 20.174, lng: 73.985 }),
-      latitude: fieldData.latitude || (fieldData.center?.lat) || (points[0]?.lat),
-      longitude: fieldData.longitude || (fieldData.center?.lng) || (points[0]?.lng),
+      center: computedCenter,
+      latitude: fieldData.latitude || computedCenter?.lat || null,
+      longitude: fieldData.longitude || computedCenter?.lng || null,
       crop: fieldData.crop !== undefined && fieldData.crop !== null ? String(fieldData.crop).trim() : '',
       cropVariety: fieldData.cropVariety !== undefined && fieldData.cropVariety !== null ? String(fieldData.cropVariety).trim() : '',
       season: fieldData.season !== undefined && fieldData.season !== null ? String(fieldData.season).trim() : '',

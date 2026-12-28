@@ -143,6 +143,9 @@ export default function FieldMappingPage({ setActiveTab }) {
         crop: formData.crop,
         season: formData.season,
         soilType: formData.soilType,
+        cropStage: formData.cropStage || '',
+        irrigationMethod: formData.irrigationMethod || '',
+        sowingDate: formData.sowingDate || null,
         notes: formData.notes,
         boundary: boundaryPoints,
         gpsAccuracy: gpsAccuracy || (isDemoLocation ? 12 : 20)
