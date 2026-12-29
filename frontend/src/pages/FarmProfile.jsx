@@ -16,7 +16,10 @@ import {
   Phone, 
   Mail,
   ShieldCheck,
-  LogOut
+  LogOut,
+  AlertTriangle,
+  ExternalLink,
+  Lock
 } from 'lucide-react';
 
 export default function FarmProfile() {
@@ -52,6 +55,10 @@ export default function FarmProfile() {
   }, [user, profile, farm, isEditing]);
 
   const [showAddCropModal, setShowAddCropModal] = useState(false);
+  const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [newCropData, setNewCropData] = useState({
     cropName: 'Tomato',
     variety: 'Hybrid F1',
@@ -115,6 +122,42 @@ export default function FarmProfile() {
       await refreshUser();
     } catch (e) {
       console.error('Error deleting crop:', e);
+    }
+  };
+
+  const handleDeleteAccountSubmit = async (e) => {
+    e.preventDefault();
+    setDeleteError('');
+    if (!deletePassword) {
+      setDeleteError(lang === 'hi' ? 'कृपया पुष्टि के लिए अपना पासवर्ड दर्ज करें।' : 'Please enter your password to confirm deletion.');
+      return;
+    }
+    setIsDeletingAccount(true);
+    try {
+      const res = await api.delete('/auth/account', { data: { password: deletePassword } });
+      if (res.data?.success) {
+        const uid = String(user?._id || user?.id || '');
+        try {
+          if (uid) {
+            localStorage.removeItem(`farms_data_usr_${uid}`);
+            localStorage.removeItem(`active_farm_id_usr_${uid}`);
+            localStorage.removeItem(`krishi_active_field_usr_${uid}`);
+            localStorage.removeItem(`krishi_dash_cache_${uid}`);
+            localStorage.removeItem(`krishi_current_crop_${uid}`);
+            Object.keys(localStorage).forEach((k) => {
+              if (k.includes(uid)) localStorage.removeItem(k);
+            });
+          }
+        } catch (_) {}
+        setShowDeleteAccountModal(false);
+        await logout();
+      } else {
+        setDeleteError(res.data?.message || 'Failed to delete account.');
+      }
+    } catch (err) {
+      setDeleteError(err.response?.data?.message || (lang === 'hi' ? 'गलत पासवर्ड या सर्वर त्रुटि।' : 'Incorrect password or server error.'));
+    } finally {
+      setIsDeletingAccount(false);
     }
   };
 
@@ -480,8 +523,19 @@ export default function FarmProfile() {
         </div>
       )}
 
-      {/* Logout Action Bar */}
-      <div className="pt-4 border-t border-slate-200 flex justify-center">
+      {/* Privacy Policy & Logout Action Bar */}
+      <div className="pt-4 border-t border-slate-200 space-y-3 flex flex-col items-center">
+        <a
+          href="https://hariomyadav144.github.io/Fasal-Drishti/privacy-policy.html"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-xs font-bold text-emerald-700 hover:text-emerald-800 hover:underline inline-flex items-center gap-1"
+        >
+          <ShieldCheck className="w-3.5 h-3.5" />
+          <span>{lang === 'hi' ? 'गोपनीयता नीति (Privacy Policy)' : 'Privacy Policy'}</span>
+          <ExternalLink className="w-3 h-3" />
+        </a>
+
         <button
           onClick={logout}
           className="flex items-center justify-center gap-2 w-full max-w-sm py-3 px-4 bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-bold rounded-2xl transition shadow-sm text-xs"
@@ -489,7 +543,86 @@ export default function FarmProfile() {
           <LogOut className="w-4 h-4 text-red-600" />
           <span>{t('nav.logout')} ({lang === 'hi' ? 'लॉग आउट' : 'Sign Out'})</span>
         </button>
+
+        {user?.role !== 'admin' && (
+          <button
+            type="button"
+            id="btn-open-delete-account"
+            onClick={() => {
+              setDeletePassword('');
+              setDeleteError('');
+              setShowDeleteAccountModal(true);
+            }}
+            className="flex items-center justify-center gap-1.5 w-full max-w-sm py-2.5 px-4 bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 font-bold rounded-2xl transition text-xs"
+          >
+            <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+            <span>{lang === 'hi' ? 'खाता स्थायी रूप से हटाएं (Delete Account)' : 'Delete My Account Permanently'}</span>
+          </button>
+        )}
       </div>
+
+      {/* Permanent Account Deletion Confirmation Modal */}
+      {showDeleteAccountModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-rose-200 space-y-4">
+            <div className="flex items-center gap-2.5 text-rose-700">
+              <AlertTriangle className="w-5 h-5 shrink-0" />
+              <h3 className="font-black text-base">
+                {lang === 'hi' ? 'खाता स्थायी रूप से हटाएं?' : 'Permanently Delete Account?'}
+              </h3>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {lang === 'hi'
+                ? 'यह क्रिया आपके किसान खाते, सभी मैप किए गए खेतों, फसल रिकॉर्ड, स्कैन इतिहास और अलर्ट को स्थायी रूप से हटा देगी। इसे वापस नहीं किया जा सकता।'
+                : 'This will permanently erase your farmer account, all mapped field polygons, crop records, scan history, health analytics, and alerts. This action cannot be undone.'}
+            </p>
+            {deleteError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                {deleteError}
+              </div>
+            )}
+            <form onSubmit={handleDeleteAccountSubmit} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  {lang === 'hi' ? 'पुष्टि के लिए पासवर्ड दर्ज करें *' : 'Enter Password to Confirm *'}
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    id="input-delete-account-password"
+                    type="password"
+                    required
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    placeholder={lang === 'hi' ? 'अपना पासवर्ड दर्ज करें' : 'Enter your password'}
+                    className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  />
+                </div>
+              </div>
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteAccountModal(false)}
+                  disabled={isDeletingAccount}
+                  className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs"
+                >
+                  {lang === 'hi' ? 'रद्द करें' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  id="btn-confirm-delete-account"
+                  disabled={isDeletingAccount}
+                  className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs disabled:opacity-60"
+                >
+                  {isDeletingAccount
+                    ? (lang === 'hi' ? 'हटाया जा रहा है...' : 'Deleting...')
+                    : (lang === 'hi' ? 'स्थायी रूप से हटाएं' : 'Delete Forever')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
     </div>
   );

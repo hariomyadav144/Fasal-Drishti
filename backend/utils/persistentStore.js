@@ -689,6 +689,52 @@ const persistentStore = {
     }
   },
 
+  deleteUserAccount(userId, cleanPhone = null) {
+    if (!userId && !cleanPhone) return false;
+    const uid = userId ? String(userId) : '';
+    const parsed = cleanPhone ? parsePhone(cleanPhone) : { cleanPhone: '' };
+    const targetPhone = parsed.cleanPhone || '';
+    const initialLen = dbState.users.length;
+
+    const matchedIds = new Set();
+    if (uid) matchedIds.add(uid);
+
+    dbState.users = dbState.users.filter((u) => {
+      if (!u) return false;
+      const uId = String(u._id || u.id || '');
+      const uPhone = u.cleanPhone || to10DigitPhone(u.phone);
+      const hit = (uid && uId === uid) || (targetPhone && uPhone === targetPhone);
+      if (hit && uId) matchedIds.add(uId);
+      return !hit;
+    });
+
+    matchedIds.forEach((idKey) => {
+      if (dbState.profiles) delete dbState.profiles[idKey];
+      if (dbState.farms) delete dbState.farms[idKey];
+      if (dbState.crops) delete dbState.crops[idKey];
+      if (dbState.fields) delete dbState.fields[idKey];
+    });
+
+    if (Array.isArray(dbState.actionPlans)) {
+      dbState.actionPlans = dbState.actionPlans.filter((p) => !matchedIds.has(String(p?.farmerId || '')));
+    }
+    if (Array.isArray(dbState.alerts)) {
+      dbState.alerts = dbState.alerts.filter((a) => !matchedIds.has(String(a?.userId || '')));
+    }
+    if (Array.isArray(dbState.cropScans)) {
+      dbState.cropScans = dbState.cropScans.filter((s) => !matchedIds.has(String(s?.farmerId || '')));
+    }
+    if (Array.isArray(dbState.refreshTokens)) {
+      dbState.refreshTokens = dbState.refreshTokens.filter((rt) => !matchedIds.has(String(rt?.userId || '')));
+    }
+    if (targetPhone && dbState.passwordResetOtps?.[targetPhone]) {
+      delete dbState.passwordResetOtps[targetPhone];
+    }
+
+    persistDatabase();
+    return dbState.users.length < initialLen || matchedIds.size > 0;
+  },
+
   updateUserLastLogin(id) {
     const user = dbState.users.find(u => u._id === id || u.id === id);
     if (user) {

@@ -4,8 +4,8 @@ import api, { isNativeApp } from '../services/api';
 import { Sparkles, ArrowRight, Download, CheckCircle2, AlertCircle, X } from 'lucide-react';
 
 // Current App Version installed on this device
-export const CURRENT_APP_VERSION = '1.0.1';
-export const CURRENT_APP_VERSION_CODE = 2;
+export const CURRENT_APP_VERSION = '1.0.2';
+export const CURRENT_APP_VERSION_CODE = 3;
 
 export default function InAppUpdateModal() {
   const { lang, t } = useLanguage();

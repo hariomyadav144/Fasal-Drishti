@@ -7,6 +7,16 @@ const Farm = require('../models/Farm');
 const Field = require('../models/Field');
 const Crop = require('../models/Crop');
 const Alert = require('../models/Alert');
+const ActionPlan = require('../models/ActionPlan');
+const CropAnalysis = require('../models/CropAnalysis');
+const CropScan = require('../models/CropScan');
+const CropHealthRecord = require('../models/CropHealthRecord');
+const FieldMonitoringObservation = require('../models/FieldMonitoringObservation');
+const FieldActionItem = require('../models/FieldActionItem');
+const FieldAlert = require('../models/FieldAlert');
+const Recommendation = require('../models/Recommendation');
+const Feedback = require('../models/Feedback');
+const OtpRecord = require('../models/OtpRecord');
 const persistentStore = require('../utils/persistentStore');
 const otpService = require('../services/otpService');
 const {
@@ -1270,6 +1280,176 @@ const logoutUser = async (req, res) => {
   }
 };
 
+/**
+ * Shared cascade deletion helper: deletes ONLY the authenticated user's records
+ * across MongoDB and persistentStore without ever touching other farmer accounts.
+ */
+async function performCascadeUserDeletion(req, user) {
+  const userId = String(user._id || user.id);
+  const cleanPhone = user.cleanPhone || to10DigitPhone(user.phone);
+
+  if (isDbConnected()) {
+    const ownerFilter = { $or: [{ farmerId: userId }, { userId }] };
+    await Promise.all([
+      FarmerProfile.deleteMany({ userId }).catch(() => {}),
+      Farm.deleteMany({ farmerId: userId }).catch(() => {}),
+      Field.deleteMany({ farmerId: userId }).catch(() => {}),
+      Crop.deleteMany({ farmerId: userId }).catch(() => {}),
+      CropScan.deleteMany({ farmerId: userId }).catch(() => {}),
+      CropHealthRecord.deleteMany({ farmerId: userId }).catch(() => {}),
+      FieldMonitoringObservation.deleteMany({ farmerId: userId }).catch(() => {}),
+      FieldActionItem.deleteMany({ farmerId: userId }).catch(() => {}),
+      FieldAlert.deleteMany({ farmerId: userId }).catch(() => {}),
+      ActionPlan.deleteMany({ farmerId: userId }).catch(() => {}),
+      CropAnalysis.deleteMany({ farmerId: userId }).catch(() => {}),
+      Recommendation.deleteMany({ farmerId: userId }).catch(() => {}),
+      Alert.deleteMany(ownerFilter).catch(() => {}),
+      Feedback.deleteMany({ userId }).catch(() => {}),
+      cleanPhone ? OtpRecord.deleteMany({ phone: cleanPhone }).catch(() => {}) : Promise.resolve(),
+      User.findByIdAndDelete(userId).catch(() => {}),
+    ]);
+  }
+
+  persistentStore.deleteUserAccount(userId, cleanPhone);
+
+  await logLoginEvent(req, {
+    userId,
+    userName: '',
+    phone: cleanPhone ? `***${cleanPhone.slice(-4)}` : '',
+    role: user.role || 'farmer',
+    eventType: 'account_deleted',
+    sessionStatus: 'deleted',
+  });
+}
+
+// @desc Permanently delete logged-in user's account and all associated farm data
+// @route DELETE /api/auth/account
+const deleteMyAccount = async (req, res) => {
+  try {
+    const userId = req.user?._id || req.user?.id;
+    const password = req.body?.password;
+
+    if (!userId) {
+      return res.status(401).json({ success: false, code: 'UNAUTHORIZED', message: 'Authentication required.' });
+    }
+    if (!password) {
+      return res.status(400).json({
+        success: false,
+        code: 'PASSWORD_REQUIRED',
+        message: 'Please enter your account password to confirm permanent account deletion.',
+      });
+    }
+
+    let userRecord = null;
+    if (isDbConnected()) {
+      try {
+        userRecord = await User.findById(userId);
+      } catch (_) {}
+    }
+    if (!userRecord) {
+      userRecord = persistentStore.getUserById(String(userId));
+    }
+    if (!userRecord) {
+      return res.status(404).json({ success: false, code: 'ACCOUNT_NOT_FOUND', message: 'Account not found.' });
+    }
+
+    if (userRecord.role === 'admin') {
+      return res.status(403).json({
+        success: false,
+        code: 'ADMIN_PROTECTED',
+        message: 'Administrator accounts cannot be self-deleted from the app.',
+      });
+    }
+
+    const isPasswordValid = await verifyUserPassword(userRecord, String(password));
+    if (!isPasswordValid) {
+      return res.status(401).json({
+        success: false,
+        code: 'INVALID_PASSWORD',
+        message: 'Incorrect password. Account deletion cancelled.',
+      });
+    }
+
+    await performCascadeUserDeletion(req, userRecord);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Your account and all associated farm records have been permanently deleted.',
+    });
+  } catch (err) {
+    console.error('[DeleteMyAccount] Error:', err);
+    return res.status(500).json({
+      success: false,
+      code: 'SERVER_ERROR',
+      message: 'Unable to process account deletion right now.',
+    });
+  }
+};
+
+// @desc Public web account deletion endpoint for users who uninstalled the app
+// @route POST /api/auth/account/delete-request
+const deleteAccountByCredentials = async (req, res) => {
+  try {
+    const { phone, password, confirmDeletion } = req.body || {};
+    if (!phone || !password || confirmDeletion !== true) {
+      return res.status(400).json({
+        success: false,
+        code: 'MISSING_FIELDS',
+        message: 'Please provide registered mobile number, password, and confirmation.',
+      });
+    }
+
+    const parsedPhone = normalizePhone(phone);
+    if (!parsedPhone.isValid) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_PHONE',
+        message: 'Please enter a valid 10-digit registered mobile number.',
+      });
+    }
+
+    const { user } = await findUserByPhoneAcrossStores(parsedPhone.cleanPhone);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        code: 'ACCOUNT_NOT_FOUND',
+        message: 'No account found with this mobile number.',
+      });
+    }
+
+    if (user.role === 'admin') {
+      return res.status(403).json({
+        success: false,
+        code: 'ADMIN_PROTECTED',
+        message: 'Administrator accounts cannot be deleted via web form.',
+      });
+    }
+
+    const isPasswordValid = await verifyUserPassword(user, String(password));
+    if (!isPasswordValid) {
+      return res.status(401).json({
+        success: false,
+        code: 'INVALID_PASSWORD',
+        message: 'Incorrect password. Verification failed.',
+      });
+    }
+
+    await performCascadeUserDeletion(req, user);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Your Fasal Drishti account and all associated farm data have been permanently deleted.',
+    });
+  } catch (err) {
+    console.error('[DeleteAccountByCredentials] Error:', err);
+    return res.status(500).json({
+      success: false,
+      code: 'SERVER_ERROR',
+      message: 'Unable to delete account right now.',
+    });
+  }
+};
+
 module.exports = {
   register,
   login,
@@ -1280,6 +1460,8 @@ module.exports = {
   getMe,
   refreshSession,
   logoutUser,
+  deleteMyAccount,
+  deleteAccountByCredentials,
   forgotPasswordSendOtp,
   forgotPasswordVerifyOtp,
   forgotPasswordReset,

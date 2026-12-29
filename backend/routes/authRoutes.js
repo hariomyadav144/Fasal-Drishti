@@ -10,7 +10,9 @@ const {
   forgotPasswordVerifyOtp,
   forgotPasswordReset,
   refreshSession,
-  logoutUser
+  logoutUser,
+  deleteMyAccount,
+  deleteAccountByCredentials,
 } = require('../controllers/authController');
 const { protect, optionalProtect } = require('../middleware/auth');
 const { createRateLimiter } = require('../middleware/rateLimiter');
@@ -80,6 +82,8 @@ router.post('/demo-login', loginLimiter, demoLogin);
 router.post('/refresh', refreshSession);
 router.post('/logout', optionalProtect, logoutUser);
 router.get('/me', protect, getMe);
+router.delete('/account', protect, deleteMyAccount);
+router.post('/account/delete-request', loginLimiter, deleteAccountByCredentials);
 
 // Forgot Password with OTP Lifecycle
 router.post('/forgot-password/send-otp', otpLimiter, forgotPasswordSendOtp);

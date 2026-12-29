@@ -522,6 +522,26 @@ export default function Login({ onNavigateRegister, onNavigateAdmin }) {
                   <ShieldCheck className="w-4 h-4 text-emerald-700" />
                   <span>Admin Portal</span>
                 </button>
+
+                <div className="pt-2 text-center text-[11px] text-slate-500">
+                  <a
+                    href="https://hariomyadav144.github.io/Fasal-Drishti/privacy-policy.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-emerald-700 hover:underline"
+                  >
+                    {lang === 'hi' ? 'गोपनीयता नीति (Privacy Policy)' : 'Privacy Policy'}
+                  </a>
+                  <span className="mx-1.5">•</span>
+                  <a
+                    href="https://hariomyadav144.github.io/Fasal-Drishti/account-deletion.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-slate-600 hover:underline"
+                  >
+                    {lang === 'hi' ? 'खाता हटाना' : 'Delete Account'}
+                  </a>
+                </div>
               </div>
             </>
           )}

@@ -408,7 +408,7 @@ export default function Register({ onNavigateLogin, onRegistered }) {
             </button>
           </form>
 
-          <div className="mt-5 text-center">
+          <div className="mt-5 text-center space-y-2">
             <p className="text-xs text-slate-600">
               {t('auth.alreadyHaveAccount', 'Already have an account?')}{' '}
               <button
@@ -419,6 +419,18 @@ export default function Register({ onNavigateLogin, onRegistered }) {
               >
                 {t('auth.loginLink', 'Login')}
               </button>
+            </p>
+            <p className="text-[11px] text-slate-500">
+              {lang === 'hi' ? 'खाता बनाकर आप हमारी ' : 'By registering, you agree to our '}
+              <a
+                href="https://hariomyadav144.github.io/Fasal-Drishti/privacy-policy.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-emerald-700 hover:underline"
+              >
+                {lang === 'hi' ? 'गोपनीयता नीति (Privacy Policy)' : 'Privacy Policy'}
+              </a>
+              {lang === 'hi' ? ' से सहमत होते हैं।' : '.'}
             </p>
           </div>
 

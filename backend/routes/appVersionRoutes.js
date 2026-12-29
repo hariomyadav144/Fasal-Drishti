@@ -4,8 +4,8 @@ const router = express.Router();
 // Current production app version info
 const APP_VERSION_INFO = {
   success: true,
-  latestVersion: '1.0.1',
-  latestVersionCode: 2,
+  latestVersion: '1.0.2',
+  latestVersionCode: 3,
   minRequiredVersion: '1.0.0',
   minRequiredVersionCode: 1,
   updateUrl: 'https://play.google.com/store/apps/details?id=com.fasaldristi.app',
