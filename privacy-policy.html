@@ -19,7 +19,7 @@
   <div class="card">
     <span class="badge">Google Play Compliant</span>
     <h1>Fasal Drishti – Privacy Policy</h1>
-    <p><strong>Effective Date:</strong> October 12, 2026<br>
+    <p><strong>Effective Date:</strong> December 29, 2026<br>
     <strong>Application Name:</strong> Fasal Drishti (फ़सल दृष्टि)<br>
     <strong>Package ID:</strong> <code>com.fasaldristi.app</code></p>
 
@@ -42,13 +42,18 @@
     </ul>
 
     <h2>3. Third-Party Sharing and Data Sale</h2>
-    <p><strong>We do NOT sell, rent, or trade your personal or agricultural data to any third-party advertisers, data brokers, or marketing networks.</strong> Data is shared only with essential infrastructure providers (such as encrypted cloud hosting and satellite open data feeds) strictly necessary to deliver the application's core functionality.</p>
+    <p><strong>We do NOT sell, rent, or trade your personal or agricultural data to any third-party advertisers, data brokers, or marketing networks.</strong> Data is shared only with essential service providers strictly necessary to deliver core functionality: cloud hosting (Render &amp; MongoDB Atlas), agro-meteorological weather/soil feeds (Open-Meteo, MET Norway, NASA POWER), satellite imagery providers (Copernicus Sentinel-2), AI agronomy analysis (Google Gemini API), and transactional SMS OTP delivery (2Factor.in, strictly for password recovery).</p>
 
     <h2>4. Data Security</h2>
-    <p>All network communications between the Fasal Drishti Android app and our backend servers are secured using industry-standard HTTPS encryption (TLS 1.2/1.3). Passwords and sensitive credentials are encrypted using salted cryptographic hashes (bcrypt).</p>
+    <p>All network communications between the Fasal Drishti Android app and our backend servers are enforced over HTTPS encryption (TLS 1.2/1.3). Passwords and OTP verification codes are stored using salted cryptographic hashes (`bcryptjs` / SHA-256).</p>
 
     <h2>5. Data Retention and Account Deletion</h2>
-    <p>Users may request the deletion of their account, farm boundaries, and diagnostic history at any time by contacting our support team at <a href="mailto:yadavhariom8819@gmail.com">yadavhariom8819@gmail.com</a>. Upon receipt, all associated user data will be permanently purged within 30 days.</p>
+    <p>Users can permanently delete their account, mapped field polygons, crop records, scan history, and alerts immediately at any time:</p>
+    <ul>
+      <li><strong>Inside the App:</strong> Open <em>Profile → Delete My Account Permanently</em> and confirm with your password.</li>
+      <li><strong>Via Web (If App Uninstalled):</strong> Use our dedicated <a href="./account-deletion.html">Web Account &amp; Data Deletion Portal</a>.</li>
+      <li><strong>Via Email Support:</strong> Contact <a href="mailto:yadavhariom8819@gmail.com">yadavhariom8819@gmail.com</a>.</li>
+    </ul>
 
     <h2>6. Children's Privacy</h2>
     <p>Fasal Drishti is designed for adult agricultural professionals and farmers (ages 18 and older). We do not knowingly collect personal information from children under 13.</p>
