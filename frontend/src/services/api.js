@@ -107,21 +107,22 @@ export function to10DigitPhone(phone) {
 export const normalizePhone = to10DigitPhone;
 
 export const resolveApiBaseUrl = () => {
+  const nativeAndroid = isNativeApp();
   if (typeof window !== 'undefined') {
     const isProductionWeb =
       window.location &&
       (window.location.protocol === 'https:' ||
         window.location.hostname.includes('github.io') ||
         window.location.hostname.includes('vercel.app')) &&
-      !isNativeApp();
+      !nativeAndroid;
 
     const custom = localStorage.getItem('krishi_backend_url');
     if (custom && custom.trim()) {
       const normalizedCustom = normalizeBackendApiUrl(custom.trim());
-      if (!isProductionWeb || normalizedCustom.startsWith('https://')) {
+      if ((!isProductionWeb && !nativeAndroid) || normalizedCustom.startsWith('https://')) {
         return normalizedCustom;
       }
-      // Clear stale localhost/http override on HTTPS production sites
+      // Clear stale localhost/http override on HTTPS production sites or native mobile APK
       localStorage.removeItem('krishi_backend_url');
     }
 
@@ -131,6 +132,9 @@ export const resolveApiBaseUrl = () => {
   }
   if (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL && import.meta.env.VITE_API_BASE_URL.trim()) {
     return normalizeBackendApiUrl(import.meta.env.VITE_API_BASE_URL.trim());
+  }
+  if (nativeAndroid) {
+    return DEFAULT_PRODUCTION_API_URL;
   }
   // Connect to local backend for local development
   return 'http://localhost:5000/api';

@@ -61,6 +61,7 @@ import {
   getActiveFarm, 
   getFarms, 
   activateFarm, 
+  fetchSavedFields,
   getCurrentUserId 
 } from '../services/fieldService';
 
@@ -280,6 +281,7 @@ export default function FarmerDashboard({ setActiveTab }) {
         outbreakRes, 
         historyRes, 
         monitoringRes,
+        syncedFieldsRes,
         healthSummaryRes,
         latestHealthRes,
         actionsRes
@@ -290,6 +292,7 @@ export default function FarmerDashboard({ setActiveTab }) {
         api.get('/tools/outbreaks'),
         fetchCropHistoryStats().catch(() => null),
         fetchMonitoringDashboardSummary().catch(() => []),
+        (preUid ? fetchSavedFields(preUid).catch(() => []) : Promise.resolve([])),
         fetchCropHealthSummary().catch(() => []),
         fetchLatestCropHealth(requestedFieldId, {
           targetField: preActiveFarm || dashboardData?.farm,
@@ -381,21 +384,23 @@ export default function FarmerDashboard({ setActiveTab }) {
           setFieldActions(actionsRes);
         }
       }
+      const effectiveWeather = weatherRes?.data?.success ? weatherRes.data.data : weatherData;
+      const refreshedFarms = Array.isArray(syncedFieldsRes) && syncedFieldsRes.length > 0 ? syncedFieldsRes : userFarms;
       if (Array.isArray(healthSummaryRes)) {
         const cleanSummaries = healthSummaryRes.filter(f => {
           if (!f) return false;
           const n = (f.fieldName || f.name || '').toLowerCase();
           if (n.includes('plot a') && !n.includes('main wheat') && f.fieldId !== 'field_demo_01' && f._id !== 'field_demo_01') return false;
           if (!isDemo && (f.fieldId === 'field_kipm_paddy_01' || f._id === 'field_kipm_paddy_01' || n.includes('kipm'))) {
-            return userFarms.some(uf => uf.id === f.fieldId || uf._id === f.fieldId || uf.fieldName?.toLowerCase() === n);
+            return refreshedFarms.some(uf => uf.id === f.fieldId || uf._id === f.fieldId || uf.fieldName?.toLowerCase() === n);
           }
           return true;
         });
         if (cleanSummaries.length > 0) {
           setHealthFieldsSummary(cleanSummaries);
-        } else if (hasUserFarms) {
-          const fallbackSummaries = userFarms.map(f => {
-            const h = calculateCropHealth(f.id || f._id, { targetField: f, userId: currentUid, weatherData });
+        } else if (refreshedFarms.length > 0) {
+          const fallbackSummaries = refreshedFarms.map(f => {
+            const h = calculateCropHealth(f.id || f._id, { targetField: f, userId: currentUid, weatherData: effectiveWeather });
             return {
               fieldId: f.id || f._id,
               fieldName: f.fieldName || f.name || 'Farm',
@@ -736,6 +741,7 @@ export default function FarmerDashboard({ setActiveTab }) {
         healthData={cropHealthData}
         fieldsSummary={healthFieldsSummary}
         selectedFieldId={selectedHealthFieldId}
+        fallbackLocation={farmLocation}
         onSelectField={handleSelectHealthField}
         onOpenDetails={() => setIsHealthModalOpen(true)}
         onRefresh={handleRecalculateHealth}

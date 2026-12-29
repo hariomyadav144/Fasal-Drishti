@@ -30,6 +30,7 @@ export default function CropHealthCircle({
   healthData,
   fieldsSummary = [],
   selectedFieldId,
+  fallbackLocation = '',
   onSelectField,
   onOpenDetails,
   onRefresh,
@@ -134,10 +135,11 @@ export default function CropHealthCircle({
     );
   }
 
-  // Derived location from active mapped field boundary centroid
+  // Derived location from active mapped field boundary centroid or farmer profile
   const displayLocation = currentFarm?.location || healthData?.location || 
     (currentFarm ? [currentFarm.village, currentFarm.district, currentFarm.state].filter(Boolean).join(', ') : '') || 
-    'Prayagraj, Uttar Pradesh';
+    fallbackLocation ||
+    (currentFarm?.latitude && currentFarm?.longitude ? `${Number(currentFarm.latitude).toFixed(3)}°N, ${Number(currentFarm.longitude).toFixed(3)}°E` : '');
 
   // Derived crop name and stage strictly from active verified records (never invent Paddy)
   const rawCrop = healthData?.crop || currentFarm?.crop || '';
@@ -235,10 +237,10 @@ export default function CropHealthCircle({
     }`}>
       
       {/* 1. Header: Title, Live Satellite Badge, Location, Dynamic Crop/Empty Field Status */}
-      <div className="flex items-start justify-between gap-2 border-b border-slate-200/80 pb-3 mb-3.5">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 border-b border-slate-200/80 pb-3 mb-3.5">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-            <h2 className="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5 truncate">
+            <h2 className="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
               <span>🌱 {t('dashboard.yourCropHealth', 'आपकी फसल का स्वास्थ्य')}</span>
             </h2>
             
@@ -302,12 +304,12 @@ export default function CropHealthCircle({
         </div>
 
         {/* Multi-Field Switcher & Circular Refresh Button */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0 w-full sm:w-auto">
           {cleanFieldsSummary.length > 1 && (
             <select
               value={selectedFieldId || healthData?.fieldId || currentFarm?.id || ''}
               onChange={(e) => onSelectField && onSelectField(e.target.value)}
-              className="bg-white text-slate-800 text-[11px] font-bold py-1 px-2.5 rounded-xl border border-emerald-300 shadow-2xs focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer max-w-[130px] truncate"
+              className="bg-white text-slate-800 text-[11px] font-bold py-1.5 px-2.5 rounded-xl border border-emerald-300 shadow-2xs focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer flex-1 sm:flex-initial sm:max-w-[175px] truncate"
               title={lang === 'hi' ? 'खेत चुनें' : 'Select Farm Plot'}
             >
               {cleanFieldsSummary.map((f) => (

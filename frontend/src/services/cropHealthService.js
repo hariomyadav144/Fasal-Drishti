@@ -251,16 +251,32 @@ export function calculateCropHealth(fieldId = 'default', contextData = {}) {
     dataSources.push({ name: 'Soil Health (20%)', nameHi: 'मृदा स्वास्थ्य (20%)', available: false });
   }
 
-  // 2. Water & Moisture (20%) - strictly per field monitoring cache, irrigation setup, or sensor, NEVER blind 82
+  // 2. Water & Moisture (20%) - strictly per field monitoring cache, irrigation setup, live Open-Meteo, or sensor
+  const wInput = contextData.weatherData || resolveUserScopedCache(uid, 'krishi_weather_cache') || safeParse('krishi_weather_cache') || null;
   const monCache = resolveUserScopedCache(uid, 'krishi_monitoring_cache', actualFieldId);
   const explicitMoisture = typeof targetField?.soilMoisturePercent === 'number'
     ? targetField.soilMoisturePercent
     : (typeof monCache?.moistureScore === 'number' ? monCache.moistureScore : null);
+  const liveVolMoisture = typeof wInput?.current?.soilMoistureVolumetric === 'number'
+    ? wInput.current.soilMoistureVolumetric
+    : null;
   const hasIrrLog = Array.isArray(targetField?.irrigationHistory) && targetField.irrigationHistory.length > 0;
   const irrMethodStr = String(targetField?.irrigationMethod || '').trim();
   const hasDeclaredIrr = Boolean(cropName && irrMethodStr && irrMethodStr.length > 1);
-  if (explicitMoisture !== null || hasIrrLog || hasDeclaredIrr) {
+  if (explicitMoisture !== null || hasIrrLog || hasDeclaredIrr || (cropName && liveVolMoisture !== null)) {
     let m = explicitMoisture;
+    if (m === null && liveVolMoisture !== null) {
+      const sk = resolveSoilClassKey(soilType);
+      const ret = sk === 'clayey' ? 1.16 : (sk === 'black' ? 1.12 : (sk === 'alluvial' ? 1.05 : (sk === 'sandy' ? 0.80 : 1.0)));
+      const il = irrMethodStr.toLowerCase();
+      const io = il.includes('drip') ? 10 : (il.includes('flood') || il.includes('canal') ? 8 : (il.includes('sprinkler') ? 6 : (il.includes('tube') ? 5 : 0)));
+      const estPct = Math.max(12, Math.min(96, Math.round((liveVolMoisture / 0.42) * 78 * ret + io)));
+      const optMin = t.water === 'high' ? 60 : (t.water === 'low' ? 35 : 46);
+      const optMax = t.water === 'high' ? 88 : (t.water === 'low' ? 58 : 72);
+      if (estPct >= optMin && estPct <= optMax) m = Math.round(94 - Math.abs(estPct - (optMin + optMax) / 2) * 0.6);
+      else if (estPct < optMin) m = Math.round(83 - (optMin - estPct) * (t.water === 'high' ? 1.85 : 1.4));
+      else m = Math.round(83 - (estPct - optMax) * (t.water === 'low' ? 1.8 : 0.8));
+    }
     if (m === null && hasIrrLog) m = 76;
     if (m === null && hasDeclaredIrr) {
       const il = irrMethodStr.toLowerCase();
@@ -274,7 +290,7 @@ export function calculateCropHealth(fieldId = 'default', contextData = {}) {
     }
     if (t.water === 'high' && m < 60 && explicitMoisture !== null) m = Math.max(15, m - 8);
     m = Math.max(15, Math.min(100, Math.round(m)));
-    factors.waterMoisture = { score: m, available: true, weight: DEFAULT_WEIGHTS.waterMoisture, dataQuality: explicitMoisture !== null ? 'measured' : 'partial', details: explicitMoisture !== null ? `Soil moisture score: ${m}%` : (hasDeclaredIrr ? `Irrigation: ${irrMethodStr}` : 'Recent irrigation logged'), detailsHi: explicitMoisture !== null ? `नमी स्तर: ${m}%` : (hasDeclaredIrr ? `सिंचाई: ${irrMethodStr}` : 'हालिया सिंचाई दर्ज') };
+    factors.waterMoisture = { score: m, available: true, weight: DEFAULT_WEIGHTS.waterMoisture, dataQuality: explicitMoisture !== null ? 'measured' : (liveVolMoisture !== null ? 'estimated' : 'partial'), details: explicitMoisture !== null ? `Soil moisture score: ${m}%` : (liveVolMoisture !== null ? `Satellite root-zone moisture (${Math.round((liveVolMoisture / 0.42) * 78)}%)` : (hasDeclaredIrr ? `Irrigation: ${irrMethodStr}` : 'Recent irrigation logged')), detailsHi: explicitMoisture !== null ? `नमी स्तर: ${m}%` : (liveVolMoisture !== null ? `उपग्रह व मौसम आधारित नमी (${m}% स्कोर)` : (hasDeclaredIrr ? `सिंचाई: ${irrMethodStr}` : 'हालिया सिंचाई दर्ज')) };
     factors.soilMoisture = factors.waterMoisture;
     factors.irrigation = factors.waterMoisture;
     sumWeights += DEFAULT_WEIGHTS.waterMoisture;
@@ -298,7 +314,6 @@ export function calculateCropHealth(fieldId = 'default', contextData = {}) {
   }
 
   // 3. Weather Suitability (15%) - only when real weather telemetry exists
-  const wInput = contextData.weatherData || resolveUserScopedCache(uid, 'krishi_weather_cache') || null;
   const temp = wInput?.current?.temp ?? wInput?.current?.temperature ?? wInput?.temperature ?? wInput?.temp ?? null;
   const hum = wInput?.current?.humidity ?? wInput?.current?.relativeHumidity ?? wInput?.humidity ?? null;
   if (typeof temp === 'number') {

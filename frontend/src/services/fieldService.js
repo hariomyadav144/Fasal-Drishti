@@ -294,6 +294,29 @@ export async function fetchSavedFields(userId) {
       localFields.forEach(f => mergedMap.set(f.id || f._id, f));
       serverFields.forEach(f => mergedMap.set(f.id || f._id, f));
 
+      // Silently push any valid local-only farms (e.g. older mobile offline farms) to MongoDB once
+      const serverIds = new Set(serverFields.flatMap(sf => [String(sf._id || ''), String(sf.id || '')].filter(Boolean)));
+      const localOnlyFields = localFields.filter(lf => {
+        const lid = String(lf.id || lf._id || '');
+        const lname = String(lf.fieldName || lf.name || '').toLowerCase();
+        if (!lid || serverIds.has(lid) || lf.isSynced === true) return false;
+        if (lid === 'field_demo_01' || lname.includes('plot a')) return false;
+        return Array.isArray(lf.points) && lf.points.length >= 3;
+      });
+      if (localOnlyFields.length > 0) {
+        for (const lf of localOnlyFields) {
+          try {
+            const syncRes = await api.post('/farmer/fields', lf);
+            if (syncRes.data?.success && syncRes.data.data) {
+              const sObj = syncRes.data.data;
+              const newSid = String(sObj._id || sObj.id || lf.id);
+              mergedMap.delete(lf.id || lf._id);
+              mergedMap.set(newSid, { ...lf, ...sObj, id: newSid, _id: newSid, clientId: lf.id, isSynced: true });
+            }
+          } catch (_) {}
+        }
+      }
+
       const merged = Array.from(mergedMap.values());
       try {
         localStorage.setItem(userKey, JSON.stringify(merged));
